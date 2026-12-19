@@ -17,6 +17,7 @@ Work that must ship before **initial release**. [DESIGN-FUTURE.md](DESIGN-FUTURE
 
 Implemented or suspected-fixed items that still need an in-game playtest before they can be removed.
 
+- **Trainer payouts** - Check single battles without Amulet Coin. A level 10 Youngster should pay ¥280, a level 42 Hiker ¥1,680 and a level 75 Blue ¥9,000 like the other Gym Leaders. Verify a Gentleman still pays ¥200 per level.
 - **[Eight regional evolutions](DESIGN-DATA.md#later-generation-and-regional-evolutions)** - Win without leveling up after Farfetch’d lands three critical hits and confirm it evolves into Sirfetch’d. Switch or faint before the third hit to check that progress resets, then switch after the third to confirm it counts. Verify fleeing or losing clears progress. Check that Qwilfish learns only Barb Barrage at level 28, cannot learn Poison Jab from TM84 and evolves into Overqwil only if it knows Barb Barrage. Level up Sneasel holding a Razor Claw by day for Sneasler and at night for Weavile. Use Metal Coat on Meowth, Dusk Stone on Linoone and Corsola, Ice Stone on Mr. Mime. Confirm Persian and Quagsire remain available by level-up.
 - **Starting city dialogue** - Check the original house sign in New Bark shows your name on a New Bark start and “A Trainer’s Home” on another start. Verify the neighboring sign still names the neighbor. Decline Clair’s rematch, speak to the spectator upstairs in Viridian’s Trainer House and check Palmer’s first Battle Tower greeting for hometown assumptions.
 - **Cycling Road — Toxic Plate** - Check the hint in southwestern Fuchsia. Confirm Charles names the challenge before battle without a Yes/No prompt and finishes the ditch joke before handing over the Plate. Beat Charles first on Route 18 and verify he reports 11 left. Check the count after reloading, with one left and after beating all 11 Route 17 Bikers. Also try Charles last by talking and by walking into his sight. Check a loss, a full Bag and retry, prior wins on an older save, and no duplicate Plate after reentry. Confirm other trainers still use their usual dialogue.
@@ -28,7 +29,6 @@ Implemented or suspected-fixed items that still need an in-game playtest before 
 ---
 
 ## Remaining Features
-- Look into Trainer payouts, something is off.
 - **New key items** - reusable Escape Rope, toggleable Repel
 - **Starting city and starter selection** — move both choices from Mom’s script to Oak’s intro so players make them before waking up.
 - **Move Tutor** — get a complete list of available Move Tutors and make a Pokemon Center guy that teaches all of them for a fee. Current move tutors stay in their vanilla locations as a free option
