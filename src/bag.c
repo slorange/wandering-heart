@@ -10,6 +10,24 @@
 #include "../include/save.h"
 #include "../include/script.h"
 
+// The native menu skips both Give and Trash for protected items. Populate
+// just the Give action for Plates before taking that same protected branch.
+BOOL Bag_PrepareGiveAction(const ITEMDATA *data, u8 *actions, u16 item)
+{
+    enum { GIVE_SLOT = 2, ACTION_GIVE = 8 };
+    if (IS_ITEM_ARCEUS_PLATE(item)) {
+        actions[GIVE_SLOT] = ACTION_GIVE;
+        return TRUE;
+    }
+    return data->prevent_toss;
+}
+
+// Selecting Give from a Pokémon uses a separate check in the Bag overlay.
+BOOL Bag_GiveItemBlocked(u16 item, u32 param, u32 heapId)
+{
+    return !IS_ITEM_ARCEUS_PLATE(item) && GetItemData(item, param, heapId);
+}
+
 BOOL Bag_AddPokewalkerReward(BAG_DATA *bag, u16 item, u16 quantity, int heapId)
 {
     // Quiet Cave items arrive from the peripheral. Reserve TM10 for Unown.

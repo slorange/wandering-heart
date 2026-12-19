@@ -141,6 +141,21 @@ push {r4, lr}
 bl PartyMenu_MoveContextMenuSelectionHorizontally
 pop {r4, pc}
 
+// BagApp_PrepareContextMenu: r0 = loaded item, sp = action indices,
+// r4 = BagAppData. Read bagView->itemId as in the native Give branch.
+.global Bag_PlateGiveMenu_hook
+.thumb_func
+Bag_PlateGiveMenu_hook:
+mov r1, sp
+mov r2, #0x8d
+lsl r2, r2, #2
+ldr r2, [r4, r2]
+add r2, #0x66
+ldrh r2, [r2]
+ldr r3, =Bag_PrepareGiveAction
+bx r3
+.pool
+
 .global Bag_RenderMachineMoveSlot_hook
 Bag_RenderMachineMoveSlot_hook:
 ldr r3, [sp, #0x28]

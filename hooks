@@ -691,6 +691,9 @@ arm9 ItemToMachineMove 02078000 1
 arm9 MoveIsHM 02078024 1
 arm9 GetMonMachineMoveCompat 0207224C 2
 arm9 LoadLevelUpLearnset_HandleAlternateForm 02071FC8 3
+# Normal Bag action list and party-initiated Give. Leave the sell check intact.
+0015 Bag_PlateGiveMenu_hook 021FB284 bl
+0015 Bag_GiveItemBlocked 021FC6CA bl
 0015 Bag_PrintMachineMoveLabel 021FE914
 0001 GetLearnableTutorMoves 02202D40 3
 arm9 PartyMenu_LearnMoveToSlot 0208254C 3
