@@ -359,18 +359,6 @@ void PocketCompaction(ITEM_SLOT *slots, u32 count)
     }
 }
 
-void SortPocket(ITEM_SLOT *slots, u32 count)
-{
-    u32 i, j;
-    for (i = 0; i < count - 1; i++) {
-        for (j = i + 1; j < count; j++) {
-            if (slots[i].quantity == 0 || (slots[j].quantity != 0 && slots[i].id > slots[j].id)) {
-                SwapItemSlots(&slots[i], &slots[j]);
-            }
-        }
-    }
-}
-
 u8 GetTMHMPocketSortPrecedence(u16 itemId)
 {
     if (IS_ITEM_HM(itemId)) {
@@ -382,23 +370,125 @@ u8 GetTMHMPocketSortPrecedence(u16 itemId)
     return SORT_ORDER_TM;
 }
 
+// Compact while sorting. Reopening an already sorted Bag takes one linear pass.
+static void SortBagSlots(ITEM_SLOT *slots, u32 count, BOOL machines)
+{
+    u32 used = 0;
+    for (u32 i = 0; i < count; i++) {
+        ITEM_SLOT item = slots[i];
+        if (!item.id || !item.quantity)
+            continue;
+
+        u32 pos = used++;
+        u8 group = machines ? GetTMHMPocketSortPrecedence(item.id) : 0;
+        while (pos) {
+            ITEM_SLOT prev = slots[pos - 1];
+            u8 prevGroup = machines ? GetTMHMPocketSortPrecedence(prev.id) : 0;
+            if (prevGroup < group || (prevGroup == group && prev.id <= item.id))
+                break;
+            slots[pos--] = prev;
+        }
+        slots[pos] = item;
+    }
+    while (used < count)
+        slots[used++] = (ITEM_SLOT){0};
+}
+
+void SortPocket(ITEM_SLOT *slots, u32 count)
+{
+    SortBagSlots(slots, count, FALSE);
+}
+
 void SortTMHMPocket(ITEM_SLOT *slots, u32 count)
 {
-    u32 i, j;
-    for (i = 0; i < count - 1; i++) {
-        for (j = i + 1; j < count; j++) {
-            u8 iSortOrder = GetTMHMPocketSortPrecedence(slots[i].id);
-            u8 jSortOrder = GetTMHMPocketSortPrecedence(slots[j].id);
-            if (slots[i].quantity == 0 || (slots[j].quantity != 0 && (iSortOrder > jSortOrder || (iSortOrder == jSortOrder && slots[i].id > slots[j].id)))) {
-                SwapItemSlots(&slots[i], &slots[j]);
+    SortBagSlots(slots, count, TRUE);
+}
+
+// Only these items changed pockets. Avoid reading item data from the ROM for
+// every occupied slot each time a Bag view opens.
+static u8 LegacyItemDestination(u16 id)
+{
+    if (id == ITEM_BOTTLE_CAP || id == ITEM_GOLD_BOTTLE_CAP)
+        return POCKET_MEDICINE;
+    if ((id >= ITEM_RED_APRICORN && id <= ITEM_BLACK_APRICORN)
+        || id == ITEM_PURPLE_APRICORN || id == ITEM_GREY_APRICORN)
+        return POCKET_MAIL;
+    if (IS_ITEM_ARCEUS_PLATE(id) || (id >= ITEM_TINY_MUSHROOM && id <= ITEM_HEART_SCALE)
+        || id == ITEM_RARE_BONE || id == ITEM_PRETTY_FEATHER)
+        return POCKET_BATTLE_ITEMS;
+    return POCKET_ITEMS;
+}
+
+static BOOL MoveBagStack(ITEM_SLOT *src, ITEM_SLOT *slots, u32 count)
+{
+    ITEM_SLOT *dst = Pocket_GetItemSlotForAdd(slots, count, src->id, src->quantity, BAG_SLOT_QUANTITY_MAX);
+    if (!dst)
+        return FALSE; // Retry on a later open without losing a full or overflowing stack.
+    dst->id = src->id;
+    dst->quantity += src->quantity;
+    *src = (ITEM_SLOT){0};
+    return TRUE;
+}
+
+static void PrepareBagForView(BAG_DATA *bag)
+{
+    // Keep existing tools even if Key Items is full. Shortcuts store item IDs.
+    BOOL hasRope = FALSE, hasRepel = FALSE;
+    for (u32 pocket = 0; pocket < NELEMS(sPocketOffsets); pocket++) {
+        ITEM_SLOT *slots = Bag_GetPocketSlotN(bag, pocket, 0);
+        for (u32 i = 0; i < sPocketCounts[pocket]; i++) {
+            u16 id = slots[i].id;
+            if (id == ITEM_SUPER_REPEL || id == ITEM_MAX_REPEL) {
+                slots[i] = (ITEM_SLOT){0};
+            } else if (id == ITEM_ESCAPE_ROPE || id == ITEM_REPEL) {
+                BOOL *found = id == ITEM_REPEL ? &hasRepel : &hasRope;
+                if (pocket == POCKET_KEY_ITEMS && !*found) {
+                    slots[i].quantity = 1;
+                    *found = TRUE;
+                } else {
+                    slots[i] = (ITEM_SLOT){0};
+                }
             }
         }
     }
+    for (u32 i = 0; i < NELEMS(bag->keyItems) && (!hasRope || !hasRepel); i++) {
+        if (bag->keyItems[i].id != ITEM_NONE)
+            continue;
+        if (!hasRope) {
+            bag->keyItems[i] = (ITEM_SLOT){ITEM_ESCAPE_ROPE, 1};
+            hasRope = TRUE;
+        } else {
+            bag->keyItems[i] = (ITEM_SLOT){ITEM_REPEL, 1};
+            hasRepel = TRUE;
+        }
+    }
+
+    ITEM_SLOT *doll = Pocket_GetItemSlotForRemove(bag->battleItems, NELEMS(bag->battleItems), ITEM_POKE_DOLL, 1);
+    for (u32 i = 0; i < NELEMS(bag->items); i++) {
+        ITEM_SLOT *src = &bag->items[i];
+        u8 pocket = LegacyItemDestination(src->id);
+        if (pocket == POCKET_ITEMS)
+            continue;
+        if (!MoveBagStack(src, Bag_GetPocketSlotN(bag, pocket, 0), sPocketCounts[pocket])
+            && pocket == POCKET_BATTLE_ITEMS && doll
+            && !Pocket_GetItemSlotForRemove(bag->items, NELEMS(bag->items), ITEM_POKE_DOLL, 1)
+            && !Pocket_GetItemSlotForRemove(bag->battleItems, NELEMS(bag->battleItems), src->id, 1)) {
+            // Both pockets may be full, but these two stacks can trade places.
+            SwapItemSlots(src, doll);
+            doll = NULL;
+        }
+    }
+    if (doll)
+        MoveBagStack(doll, bag->items, NELEMS(bag->items));
+
+    for (u32 pocket = 0; pocket < NELEMS(sPocketOffsets); pocket++)
+        SortBagSlots(Bag_GetPocketSlotN(bag, pocket, 0), sPocketCounts[pocket], pocket == POCKET_TMHMS);
 }
 
 // returns a BAG_VIEW but we don't have to care about that
 void *CreateBagView(BAG_DATA *bag, const u8 *pockets, int heap_id)
 {
+    PrepareBagForView(bag);
     void *ret = BagView_New(heap_id);
     for (int i = 0; pockets[i] != 0xFF; i++) {
         u8 pocket = pockets[i];

@@ -17,6 +17,9 @@ Work that must ship before **initial release**. [DESIGN-FUTURE.md](DESIGN-FUTURE
 
 Implemented or suspected-fixed items that still need an in-game playtest before they can be removed.
 
+- **Bag auto-sort and old saves** - Open an old Bag twice and reload. Check sorted pockets, unchanged stack totals and shortcuts, moved treasures, Plates, Apricorns, Caps and Poké Dolls, one reusable Repel and Escape Rope each, and no timed Repels. Check full pockets preserve other items.
+- **Bag pockets** - On a new save, check Training accepts both Bottle Caps, Apricorn holds all nine colors and crafting still works, and Valuables holds Plates and treasures including Pretty Feather, and Poké Doll appears in Items. Check pocket names, pickup messages, Plate use, treasure sales and Poké Doll in a wild battle.
+
 - **[Eight regional evolutions](DESIGN-DATA.md#later-generation-and-regional-evolutions)** - Win without leveling up after Farfetch’d lands three critical hits and confirm it evolves into Sirfetch’d. Switch or faint before the third hit to check that progress resets, then switch after the third to confirm it counts. Verify fleeing or losing clears progress. Check that Qwilfish learns only Barb Barrage at level 28, cannot learn Poison Jab from TM84 and evolves into Overqwil only if it knows Barb Barrage. Level up Sneasel holding a Razor Claw by day for Sneasler and at night for Weavile. Use Metal Coat on Meowth, Dusk Stone on Linoone and Corsola, Ice Stone on Mr. Mime. Confirm Persian and Quagsire remain available by level-up.
 - **Cycling Road — Toxic Plate** - Check the hint in southwestern Fuchsia. Confirm Charles names the challenge before battle without a Yes/No prompt and finishes the ditch joke before handing over the Plate. Beat Charles first on Route 18 and verify he reports 11 left. Check the count after reloading, with one left and after beating all 11 Route 17 Bikers. Also try Charles last by talking and by walking into his sight. Check a loss, a full Bag and retry, prior wins on an older save, and no duplicate Plate after reentry. Confirm other trainers still use their usual dialogue.
 - **S.S. Aqua** - Confirm the captain mentions Plates without giving an item before or after Blue, including on a repeat trip. Sail both directions without doing either quest. Start hide-and-seek, leave, return, find the girl on B1F and receive one Ability Patch. Test a full Bag and retry, a previous crossing on an older save, and the sailor battle before and after the search. Check that the reunion never announces the wrong port and the reward cannot repeat.
@@ -26,8 +29,9 @@ Implemented or suspected-fixed items that still need an in-game playtest before 
 
 ---
 
-## Remaining Features
-- Item reorganization: Current: 
+Item reorganization: 
+
+Current: 
 Items — 245
 Medicine — 40
 Poké Balls — 26
@@ -38,11 +42,13 @@ Battle Items — 30
 Key Items — 92
 
 We don't use Battle items and Mail so that's a good place to reorganize.
-- Move bottle caps and Plates to Medicine
+- Move bottle caps to Medicine
 - Apricorns to Mail
-- That leaves Items with Held items, evolution items, and treasures. One of these can go to battle items.
-
+- treasures and Plates to battle items.
+- That leaves Items with Held items, evolution items
 - Plates currently missing Give option for holding
+
+## Remaining Features
 - **Starting city and starter selection** — move both choices from Mom’s script to Oak’s intro so players make them before waking up.
 - **Move Tutor** — get a complete list of available Move Tutors and make a Pokemon Center guy that teaches all of them for a fee. Current move tutors stay in their vanilla locations as a free option
 - **Post-battle party heal timing** - Healing currently waits for the first overworld step to avoid battle-overlay crashes. Move recovery to the end of battle when returning to the field.
