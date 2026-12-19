@@ -58,20 +58,6 @@
 #define GET_MON_HIDDEN_ABILITY_BIT(mon)     (GetMonData(mon, MON_DATA_RESERVED_113, 0) & DUMMY_P2_1_HIDDEN_ABILITY_MASK)
 #define GET_BOX_MON_HIDDEN_ABILITY_BIT(mon) (GetBoxMonData(mon, MON_DATA_RESERVED_113, 0) & DUMMY_P2_1_HIDDEN_ABILITY_MASK)
 
-#define SET_MON_CRITICAL_HIT_EVOLUTION_BIT(mon)                             \
-    {                                                                       \
-        u8 tempvarassumeunused = GetMonData(mon, MON_DATA_RESERVED_113, 0); \
-        tempvarassumeunused |= DUMMY_P2_1_HAS_HIT_NECESSARY_CRITICAL_HITS;  \
-        SetMonData(mon, MON_DATA_RESERVED_113, (u8 *)&tempvarassumeunused); \
-    }
-#define SET_BOX_MON_CRITICAL_HIT_EVOLUTION_BIT(boxmon)                            \
-    {                                                                             \
-        u8 tempvarassumeunused = GetBoxMonData(boxmon, MON_DATA_RESERVED_113, 0); \
-        tempvarassumeunused |= DUMMY_P2_1_HAS_HIT_NECESSARY_CRITICAL_HITS;        \
-        SetBoxMonData(boxmon, MON_DATA_RESERVED_113, (u8 *)&tempvarassumeunused); \
-    }
-#define GET_MON_CRITICAL_HIT_EVOLUTION_BIT(mon) (GetMonData(mon, MON_DATA_RESERVED_113, 0) & DUMMY_P2_1_HAS_HIT_NECESSARY_CRITICAL_HITS)
-
 #define SET_MON_SWAP_ABILITY_SLOT_BIT(mon)                                   \
     {                                                                        \
         u16 tempvarassumeunused = GetMonData(mon, MON_DATA_RESERVED_114, 0); \
@@ -697,6 +683,7 @@ typedef enum {
     EVOCTX_TRADE,
     EVOCTX_ITEM_CHECK,
     EVOCTX_ITEM_USE,
+    EVOCTX_CRITICAL_HITS,
 } EvolveContext;
 
 struct Evolution {
@@ -1678,6 +1665,7 @@ u32 LONG_CALL CheckIfMonsAreEqual(struct PartyPokemon *pokemon1, struct PartyPok
  *  @param method_ret pointer to an integer to store the evolution method that was used to evolve
  *  @return the target species to evolev into
  */
+void LONG_CALL QueueCriticalHitEvolutions(struct Party *party, u8 slots);
 u16 LONG_CALL GetMonEvolution(struct Party *party, struct PartyPokemon *pokemon, u8 context, u16 usedItem, int *method_ret);
 
 /**

@@ -47,7 +47,7 @@ option{background:var(--panel)}
 .card b{position:absolute;right:14px;font-size:11px}
 .card strong{font-size:17px;margin:7px 0 5px}
 .card em{color:var(--muted);font-size:13px;margin-top:7px}
-.sprite{display:block;width:80px;height:80px;flex:none;image-rendering:pixelated;background-image:url(sprites0.png);background-size:1920px 1680px}
+.sprite{display:block;width:80px;height:80px;flex:none;image-rendering:pixelated;background-image:url(sprites0.png);background-size:1920px auto}
 .shiny .sprite{background-image:url(sprites1.png)}
 .sprite.back{background-image:url(sprites2.png)}
 .shiny .sprite.back{background-image:url(sprites3.png)}

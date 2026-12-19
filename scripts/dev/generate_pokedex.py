@@ -65,8 +65,9 @@ def key(s):
 
 species = constants('species', 'SPECIES')
 ids = {species[i]: i for i in range(1, 494)}
-ids.update(LARVESTA=636, VOLCARONA=637, SYLVEON=700, WYRDEER=899, KLEAVOR=900,
-           URSALUNA=901, ANNIHILAPE=979, FARIGIRAF=981, DUDUNSPARCE=982)
+ids.update(LARVESTA=636, VOLCARONA=637, SYLVEON=700, OBSTAGOON=862, PERRSERKER=863,
+           CURSOLA=864, SIRFETCHD=865, MR_RIME=866, WYRDEER=899, KLEAVOR=900,
+           URSALUNA=901, SNEASLER=903, OVERQWIL=904, ANNIHILAPE=979, CLODSIRE=980, FARIGIRAF=981, DUDUNSPARCE=982)
 internal = {k: i for i, k in species.items()}
 personal = blocks('Species', 'SPECIES')
 evolutions = blocks('Evolutions', 'SPECIES')
@@ -109,6 +110,8 @@ def move(k):
         s = move_data[k[5:]]
         moves[k] = [field(s,'fullName'),label(field(s,'type')[5:]),label(field(s,'split')[6:]),
                     field(s,'power'),field(s,'accuracy'),field(s,'pp'),clean(field(s,'description'))]
+        if k == 'MOVE_BARB_BARRAGE':
+            moves[k][-1] = f"Has a {field(s,'effectChance')}% chance to poison the target. Power doubles if the target is already poisoned."
     return k
 
 
@@ -143,6 +146,8 @@ methods = re.findall(r'\bEVO_(\w+)',read('include/pokemon.h').split('typedef enu
 
 
 def evolution(method, param, target):
+    if method == 'AMOUNT_OF_CRITICAL_HITS':
+        return f'Land {param} critical hits before switching or fainting, then win the battle'
     item = label(items[int(param)] if param.isdigit() else param.removeprefix('ITEM_'))
     if method.startswith('LEVEL'):
         extra = {'ATK_GT_DEF':'Attack > Defense','ATK_LT_DEF':'Attack < Defense','ATK_EQ_DEF':'Attack = Defense',
@@ -178,7 +183,7 @@ for row in rows('ecology/ecology_compat_by_family'):
     locations[key(row['family_name'])].extend(filter(None,row['routes_and_methods'].split('; ')))
 wild = rows('synthetic_evolution_thresholds')
 paths = dict(re.findall(r'pokemonpic/(\d+)-03.NCGR: (.*?)/male/front.png',read('data/graphics/pokegra.mk')))
-sheets = [Image.new('RGBA',(80*24,80*21)) for _ in range(4)]
+sheets = [Image.new('RGBA',(80*24,80*((len(ids)+23)//24))) for _ in range(4)]
 
 
 def sprites(k,index):

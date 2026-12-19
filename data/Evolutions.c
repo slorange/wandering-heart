@@ -745,7 +745,7 @@ const EvolutionTable __data[MAX_SPECIES_INCLUDING_FORMS + 1] =
     [SPECIES_MEOWTH] = {
         .entries = {
             { EVO_LEVEL, 28, SPECIES_PERSIAN },
-            { EVO_NONE, 0, SPECIES_NONE },
+            { EVO_STONE, ITEM_METAL_COAT, SPECIES_PERRSERKER },
             { EVO_NONE, 0, SPECIES_NONE },
             { EVO_NONE, 0, SPECIES_NONE },
             { EVO_NONE, 0, SPECIES_NONE },
@@ -1178,7 +1178,7 @@ const EvolutionTable __data[MAX_SPECIES_INCLUDING_FORMS + 1] =
 
     [SPECIES_FARFETCHD] = {
         .entries = {
-            { EVO_NONE, 0, SPECIES_NONE },
+            { EVO_AMOUNT_OF_CRITICAL_HITS, 3, SPECIES_SIRFETCHD },
             { EVO_NONE, 0, SPECIES_NONE },
             { EVO_NONE, 0, SPECIES_NONE },
             { EVO_NONE, 0, SPECIES_NONE },
@@ -1724,7 +1724,7 @@ const EvolutionTable __data[MAX_SPECIES_INCLUDING_FORMS + 1] =
 
     [SPECIES_MR_MIME] = {
         .entries = {
-            { EVO_NONE, 0, SPECIES_NONE },
+            { EVO_STONE, ITEM_ICE_STONE, SPECIES_MR_RIME },
             { EVO_NONE, 0, SPECIES_NONE },
             { EVO_NONE, 0, SPECIES_NONE },
             { EVO_NONE, 0, SPECIES_NONE },
@@ -2733,7 +2733,7 @@ const EvolutionTable __data[MAX_SPECIES_INCLUDING_FORMS + 1] =
     [SPECIES_WOOPER] = {
         .entries = {
             { EVO_LEVEL, 20, SPECIES_QUAGSIRE },
-            { EVO_NONE, 0, SPECIES_NONE },
+            { EVO_STONE, ITEM_POISON_BARB, SPECIES_CLODSIRE },
             { EVO_NONE, 0, SPECIES_NONE },
             { EVO_NONE, 0, SPECIES_NONE },
             { EVO_NONE, 0, SPECIES_NONE },
@@ -2970,7 +2970,7 @@ const EvolutionTable __data[MAX_SPECIES_INCLUDING_FORMS + 1] =
 
     [SPECIES_QWILFISH] = {
         .entries = {
-            { EVO_NONE, 0, SPECIES_NONE },
+            { EVO_HAS_MOVE, MOVE_BARB_BARRAGE, SPECIES_OVERQWIL },
             { EVO_NONE, 0, SPECIES_NONE },
             { EVO_NONE, 0, SPECIES_NONE },
             { EVO_NONE, 0, SPECIES_NONE },
@@ -3027,7 +3027,7 @@ const EvolutionTable __data[MAX_SPECIES_INCLUDING_FORMS + 1] =
     [SPECIES_SNEASEL] = {
         .entries = {
             { EVO_ITEM_NIGHT, ITEM_RAZOR_CLAW, SPECIES_WEAVILE },
-            { EVO_NONE, 0, SPECIES_NONE },
+            { EVO_ITEM_DAY, ITEM_RAZOR_CLAW, SPECIES_SNEASLER },
             { EVO_NONE, 0, SPECIES_NONE },
             { EVO_NONE, 0, SPECIES_NONE },
             { EVO_NONE, 0, SPECIES_NONE },
@@ -3124,7 +3124,7 @@ const EvolutionTable __data[MAX_SPECIES_INCLUDING_FORMS + 1] =
 
     [SPECIES_CORSOLA] = {
         .entries = {
-            { EVO_NONE, 0, SPECIES_NONE },
+            { EVO_STONE, ITEM_DUSK_STONE, SPECIES_CURSOLA },
             { EVO_NONE, 0, SPECIES_NONE },
             { EVO_NONE, 0, SPECIES_NONE },
             { EVO_NONE, 0, SPECIES_NONE },
@@ -3712,7 +3712,7 @@ const EvolutionTable __data[MAX_SPECIES_INCLUDING_FORMS + 1] =
 
     [SPECIES_LINOONE] = {
         .entries = {
-            { EVO_NONE, 0, SPECIES_NONE },
+            { EVO_STONE, ITEM_DUSK_STONE, SPECIES_OBSTAGOON },
             { EVO_NONE, 0, SPECIES_NONE },
             { EVO_NONE, 0, SPECIES_NONE },
             { EVO_NONE, 0, SPECIES_NONE },

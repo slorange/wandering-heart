@@ -329,12 +329,6 @@ u16 GetMonEvolutionInternal(struct Party *party, struct PartyPokemon *pokemon, u
                     }
                 }
                 break;
-            case EVO_AMOUNT_OF_CRITICAL_HITS: // needs to hit an amount of critical hits in a battle in one go.  need to log critical hits somewhere else
-                if (GET_MON_CRITICAL_HIT_EVOLUTION_BIT(pokemon)) {
-                    target = evoTable[i].target & 0x7FF;
-                    *method_ret = EVO_AMOUNT_OF_CRITICAL_HITS;
-                }
-                break;
             case EVO_HURT_IN_BATTLE_AMOUNT: {
                 u32 hp = GetMonData(pokemon, MON_DATA_HP, NULL), maxhp = GetMonData(pokemon, MON_DATA_MAXHP, NULL);
 
@@ -346,6 +340,15 @@ u16 GetMonEvolutionInternal(struct Party *party, struct PartyPokemon *pokemon, u
             } break;
             }
             if (target != SPECIES_NONE) {
+                break;
+            }
+        }
+        break;
+    case EVOCTX_CRITICAL_HITS:
+        for (i = 0; i < evolutionCount; i++) {
+            if (evoTable[i].method == EVO_AMOUNT_OF_CRITICAL_HITS) {
+                target = evoTable[i].target & 0x7FF;
+                *method_ret = EVO_AMOUNT_OF_CRITICAL_HITS;
                 break;
             }
         }

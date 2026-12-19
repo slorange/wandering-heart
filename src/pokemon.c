@@ -1240,6 +1240,17 @@ u8 LONG_CALL GetStoneLevelEvolutionRequirement(struct PartyPokemon *mon, u16 ite
     return result;
 }
 
+// The battle context is freed before evolution. Only its outgoing party can
+// consume these checks, once per slot, even if evolution is blocked or cancelled.
+static struct Party *sCriticalEvolutionParty;
+static u8 sCriticalEvolutionSlots;
+
+void LONG_CALL QueueCriticalHitEvolutions(struct Party *party, u8 slots)
+{
+    sCriticalEvolutionParty = slots ? party : NULL;
+    sCriticalEvolutionSlots = slots;
+}
+
 /**
  *  @brief get the evolution species for a pokemon.  generalized depending on context
  *         also set form depending on the evolution structure read from armips/data/evodata.s
@@ -1259,6 +1270,18 @@ u16 LONG_CALL GetMonEvolution(struct Party *party, struct PartyPokemon *pokemon,
     const struct EvolutionOverlayApi *api = OpenEvolutionOverlay(&overlayId, &owned);
     if (api == NULL) {
         return SPECIES_NONE;
+    }
+    if (context == EVOCTX_LEVELUP && party && party == sCriticalEvolutionParty) {
+        for (int slot = 0; slot < party->count; slot++) {
+            if ((sCriticalEvolutionSlots & (1u << slot)) && pokemon == &party->members[slot]) {
+                sCriticalEvolutionSlots &= ~(1u << slot);
+                if (!sCriticalEvolutionSlots) {
+                    sCriticalEvolutionParty = NULL;
+                }
+                context = EVOCTX_CRITICAL_HITS;
+                break;
+            }
+        }
     }
     result = api->evolve(party, pokemon, context, usedItem, method_ret);
     CloseEvolutionOverlay(overlayId, owned);

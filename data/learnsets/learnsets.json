@@ -37722,7 +37722,7 @@
       },
       {
         "Level": 28,
-        "Move": "MOVE_POISON_JAB"
+        "Move": "MOVE_BARB_BARRAGE"
       },
       {
         "Level": 32,
@@ -37796,7 +37796,6 @@
       "MOVE_PAIN_SPLIT",
       "MOVE_PAYBACK",
       "MOVE_PIN_MISSILE",
-      "MOVE_POISON_JAB",
       "MOVE_POISON_TAIL",
       "MOVE_PROTECT",
       "MOVE_RAIN_DANCE",

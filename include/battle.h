@@ -1072,6 +1072,7 @@ struct BattleStruct {
     MagicBounceContext magicBounceContext;
     // Per-party-mon damaging hits this battle. ServerInit zeroes these; switching/revival must not.
     u8 rageFistHits[4][6];
+    u8 criticalEvolutionSlots; // Completed streaks survive switching until battle end.
 };
 
 enum {

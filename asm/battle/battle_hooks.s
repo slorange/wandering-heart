@@ -30,6 +30,7 @@ lsl r2, r2, #0x2
 str r1, [r7, r2]
 push {r0-r3}
 mov r0, r4
+mov r1, r7 @ BattleSetup owns the party used by the post-battle evolution scan
 bl BattleEndRevertFormChange
 pop {r0-r3}
 ldr r1, =0xB98 + 0x022378C0|1

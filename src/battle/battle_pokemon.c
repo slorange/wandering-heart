@@ -12,6 +12,7 @@
 
 #include "bag.h"
 #include "battle.h"
+#include "battle_controller_player.h"
 #include "overlay.h"
 #include "pokemon.h"
 #include "save.h"
@@ -31,7 +32,7 @@ extern void LONG_CALL BattleBoxSpike_RecordSendOut(struct BattleSystem *battle, 
 void CT_EncountSendOutMessageParamMake(void *bw, struct CLIENT_PARAM *cp, struct ENCOUNT_SEND_OUT_MESSAGE_PARAM *esomp, BattleMessage *mp);
 // void BattleFormChange(int client, int form_no, void* bw, struct BattleStruct *sp, bool8 SwitchAbility);
 void TryRevertFormChange(struct BattleStruct *sp, void *bw, int client_no);
-void BattleEndRevertFormChange(struct BattleSystem *bw);
+void BattleEndRevertFormChange(struct BattleSystem *bw, struct BattleSetup *setup);
 
 // void ClearBattleMonFlags(struct BattleStruct *sp, int client);
 // u32 GetAdjustedMoveTypeBasics(struct BattleStruct *sp, u32 move, u32 ability, u32 type);
@@ -996,12 +997,27 @@ static void BattleEndReconcilePlayerHeldItems(struct BattleSystem *bw)
  *
  *  @param bw battle work structure
  */
-void BattleEndRevertFormChange(struct BattleSystem *bw)
+void BattleEndRevertFormChange(struct BattleSystem *bw, struct BattleSetup *setup)
 {
     int i;
     struct PartyPokemon *pp;
     u16 monsno;
     u16 form;
+
+    // Battle_End copies level_up_pokemon into setup->levelUpFlag after this hook.
+    // Only queue Farfetch'd so other species never receive a free level-up check.
+    u8 slots = 0;
+    if (BattleSystem_GetBattleOutcomeFlags(bw) == BATTLE_OUTCOME_WIN
+        && !(bw->battleType & (BATTLE_TYPE_NO_EXPERIENCE | BATTLE_TYPE_TUTORIAL))) {
+        for (i = 0; i < BattleWorkPokeCountGet(bw, 0); i++) {
+            if ((bw->sp->criticalEvolutionSlots & (1u << i))
+                && GetMonData(BattleWorkPokemonParamGet(bw, 0, i), MON_DATA_SPECIES, NULL) == SPECIES_FARFETCHD) {
+                slots |= 1u << i;
+            }
+        }
+    }
+    bw->sp->level_up_pokemon |= slots;
+    QueueCriticalHitEvolutions(setup->party[0], slots);
 
     newBS.SideMega[0] = 0;
     newBS.SideMega[1] = 0;

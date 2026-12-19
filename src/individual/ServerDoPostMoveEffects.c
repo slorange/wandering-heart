@@ -16,6 +16,20 @@
 #include "overlay.h"
 #include "pokemon.h"
 
+// Count actual critical hits at the same point as the battle message, once per target.
+static void RecordCriticalHit(void *bsys, struct BattleStruct *ctx)
+{
+    int attacker = ctx->attack_client;
+    if (!IsAttackerOnField(ctx) || SanitizeClientForTeamAccess(bsys, attacker) != 0
+        || ctx->battlemon[attacker].critical_hits == 3) {
+        return;
+    }
+    u32 slot = ctx->sel_mons_no[attacker];
+    if (slot < 6 && ++ctx->battlemon[attacker].critical_hits == 3) {
+        ctx->criticalEvolutionSlots |= 1u << slot;
+    }
+}
+
 void UNUSED ServerDoPostMoveEffectsInternal(void *bsys, struct BattleStruct *ctx);
 int LONG_CALL Activate_AllBattlerItems(void *bsys, struct BattleStruct *sp);
 int LONG_CALL ShowDamageReductionBerryMessage(void *bsys UNUSED, struct BattleStruct *sp);
@@ -164,6 +178,7 @@ void __attribute__((section(".init"))) ServerDoPostMoveEffectsInternal(void *bsy
             ctx->defence_client = BATTLER_ALLY(ctx->attack_client);
 
             if ((ctx->moveStatusFlagForSpreadMoves[ctx->defence_client] & MOVE_STATUS_CRITICAL_HIT) != 0) {
+                RecordCriticalHit(bsys, ctx);
                 LoadBattleSubSeqScript(ctx, ARC_BATTLE_SUB_SEQ, BATTLE_SUBSCRIPT_CRITICAL_HIT_SPREAD);
                 ctx->next_server_seq_no = ctx->server_seq_no;
                 ctx->server_seq_no = CONTROLLER_COMMAND_RUN_SCRIPT;
@@ -181,6 +196,7 @@ void __attribute__((section(".init"))) ServerDoPostMoveEffectsInternal(void *bsy
             ctx->defence_client = ctx->moveContext.hitFoes[ctx->clientLoopForSpreadMoves];
             ctx->clientLoopForSpreadMoves++;
             if ((ctx->moveStatusFlagForSpreadMoves[ctx->defence_client] & MOVE_STATUS_CRITICAL_HIT) != 0) {
+                RecordCriticalHit(bsys, ctx);
                 int seq_no = BATTLE_SUBSCRIPT_CRITICAL_HIT;
                 if (IsMoveSpreadMove(bsys, ctx, ctx->current_move_index)) {
                     seq_no = BATTLE_SUBSCRIPT_CRITICAL_HIT_SPREAD;
