@@ -76,8 +76,8 @@ A small yellow shard.\nIt appears to be a fragment of some\nsort of implement ma
 A small green shard.\nIt appears to be a fragment of some\nsort of implement made long ago.
 An item that prevents low-level wild\nPokémon from jumping out at you for a time.\nIt lasts longer than Repel.
 An item that prevents low-level wild\nPokémon from jumping out at you for a time.\nIt lasts longer than Super Repel.
-A long and durable rope.\nUse it to escape instantly from\nlocations like caves or dungeons.
-An item that prevents low-level wild\nPokémon from jumping out at you for\na short time.
+A reusable rope that lets you escape\nfrom caves and dungeons.
+Turn it on to repel wild Pokémon below\nyour lead Pokémon’s level. Use it again\nto turn it off.
 A peculiar stone that can make\ncertain species of Pokémon evolve.\nIt burns as red as the evening sun.
 A peculiar stone that can make\ncertain species of Pokémon evolve.\nIt is dark like the night sky.
 A peculiar stone that can make\ncertain species of Pokémon evolve.\nIt has a fiery orange heart.

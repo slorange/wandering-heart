@@ -183,11 +183,11 @@ Marts follow [Battle-1](DESIGN-BATTLES.md#recovery) (full restore after every ba
 
 | Category | Intent |
 | -------- | ------ |
-| **Poké Balls & repels** | Capture and wild-level risk ([Wilds-1](DESIGN-WILDS.md#wilds-1-starting-city-distance-based-wild-level-caps)); specialty balls wait on [Items-6](#items-6-apricorn-economy--poké-ball-rebalance) — **Quick Ball** and **Dusk Ball** stay out of normal shops. |
+| **Poké Balls** | Capture and wild-level risk ([Wilds-1](DESIGN-WILDS.md#wilds-1-starting-city-distance-based-wild-level-caps)); specialty balls wait on [Items-6](#items-6-apricorn-economy--poké-ball-rebalance) — **Quick Ball** and **Dusk Ball** stay out of normal shops. |
 | **TMs** | Renewable sets at **Goldenrod / Celadon** dept hubs; Gym **choice pools** and **Game Corner** lists in [Items-2](#items-2-tms). |
 | **Evolution items** | Stones and trade-evolution held items at **themed town marts**; **Linking Cord** at Goldenrod dept 2F lower + Celadon 4F ([Items-3](#items-3-evolution-methods-trade--stones)). |
 | **Held items** | **Badge-gated** progression, some on dept **2F**, **20% type boosters** in matching Gym cities |
-| **Utility** | Escape Rope, Poké Doll, vitamins + EV training at hubs. |
+| **Utility** | Poké Doll, vitamins + EV training at hubs. |
 
 
 ## What we’ve done
@@ -203,6 +203,16 @@ See [Data-5 — Department stores](DESIGN-DATA.md#goldenrod--celadon-department-
 ### Town / route specialty clerks
 
 See [Data-5 — Specialty clerks](DESIGN-DATA.md#town--route-specialty-clerks).
+
+### Game Corner Coins
+
+Player has Coin Case from the start. In Goldenrod and Celadon, **buy or sell** coins for ₽.
+
+Pay Day earns Coins on victory. Each use earns **0.375 Coins per level** of the user. Round the battle total down, with a minimum of one Coin if any were scattered.
+
+**Amulet Coin** no longer awards more ₽. Instead gives one coin per ₽50 prize money. Also doubles Pay Day’s total.
+
+[Prize TMs](DESIGN-DATA.md#data-1-game-corner-prize-pools) cost 100 Coins each. Prize Pokémon arrive at level 10 and go to the PC if your party is full.
 
 ---
 

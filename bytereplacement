@@ -2,6 +2,9 @@
 #include "include/debug.h"
 #include "include/constants/save.h"
 
+# Return after scheduling Escape Rope, before the Bag removal.
+arm9 02065354 70 BD
+
 # Use a 64-step hatch cycle on all dates. Treat an old counter at or
 # above the threshold as ready so saves already past step 64 still hatch.
 arm9 0206CCF8 40 20

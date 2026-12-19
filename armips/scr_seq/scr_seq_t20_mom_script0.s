@@ -23,7 +23,8 @@
 .equ ITEM_PERSIM_BERRY, 156
 .equ ITEM_POKE_BALL, 4
 .equ ITEM_RARE_CANDY, 50
-.equ ITEM_MAX_REPEL, 77
+.equ ITEM_ESCAPE_ROPE, 78
+.equ ITEM_REPEL, 79
 .equ ITEM_HM01, 420
 .equ ITEM_HM02, 421
 .equ ITEM_HM03, 422
@@ -204,6 +205,8 @@ _mom_begin:
     giveitem_no_check ITEM_BERRY_POTS, 1
     giveitem_no_check ITEM_BIKE, 1
     giveitem_no_check ITEM_COIN_CASE, 1
+    giveitem_no_check ITEM_ESCAPE_ROPE, 1
+    giveitem_no_check ITEM_REPEL, 1
     giveitem ITEM_FASHION_CASE, 1, VAR_SPECIAL_RESULT
     setflag FLAG_HIDE_GOLDENROD_UNDERGROUND_FRIEND
     setvar VAR_UNK_40F8, 1
@@ -246,7 +249,6 @@ _story_flag_sweep:
     giveitem_no_check ITEM_POKE_BALL, 5
 .if OPENWORLD_TESTING_GRANTS == 1
     giveitem ITEM_RARE_CANDY, 100, VAR_SPECIAL_RESULT
-    giveitem ITEM_MAX_REPEL, 100, VAR_SPECIAL_RESULT
     giveitem ITEM_HM01, 1, VAR_SPECIAL_RESULT
     giveitem ITEM_HM02, 1, VAR_SPECIAL_RESULT
     giveitem ITEM_HM03, 1, VAR_SPECIAL_RESULT

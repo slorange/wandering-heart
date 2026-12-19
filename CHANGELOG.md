@@ -105,9 +105,10 @@ All Pokémon Centers have the following:
 - **Portable PC** — Tap **PC** or press **X** on the overworld Pokémon screen to open Pokémon Storage.
 - **HM Moves** — can be replaced when a Pokémon learns a new move, without move deleter.
 - **HM Moves** — when requiring a field HM, any Pokémon in the PC that has the move can be used.
-- **Roamer escape** — Sleeping and frozen roamers stay in battle.
+- **Escape Rope and Repel** — Reusable Key item available from the start.
 - **Headbutt** — Encounter rate increased to 75% on eligible trees.
 - **Fishing** — Encounter rates and reaction window increased.
+- **Roamer escape** — Sleeping and frozen roamers stay in battle.
 - **Daisy / Haircut Brothers** — Pokémon grooming available at any time of day. One Haircut brother is available at all times.
 
 ### Shops & items

@@ -45,7 +45,7 @@ const HiddenItemData sHiddenItemParam[] = {
     { ITEM_FULL_HEAL, 1, 0, 0, 32 }, // Ilex Forest
     { ITEM_ETHER, 1, 0, 0, 33 }, // Ilex Forest
     { ITEM_TINY_MUSHROOM, 1, 0, 0, 211 }, // Ilex Forest
-    { ITEM_REPEL, 1, 0, 0, 212 }, // Ilex Forest
+    { ITEM_GREAT_BALL, 1, 0, 0, 212 }, // Ilex Forest
     { ITEM_BIG_MUSHROOM, 1, 0, 0, 213 }, // Ilex Forest W Surf
     { ITEM_TINY_MUSHROOM, 1, 0, 0, 214 }, // Ilex Forest
     { ITEM_TINY_MUSHROOM, 1, 0, 0, 215 }, // Ilex Forest
@@ -97,7 +97,7 @@ const HiddenItemData sHiddenItemParam[] = {
     { ITEM_STARDUST, 1, 0, 0, 173 }, // Whirl Islands
     { ITEM_RARE_CANDY, 1, 0, 0, 73 }, // Whirl Islands
     { ITEM_ULTRA_BALL, 1, 0, 0, 74 }, // Whirl Islands
-    { ITEM_SUPER_REPEL, 1, 0, 0, 191 }, // Whirl Islands
+    { ITEM_ULTRA_BALL, 1, 0, 0, 191 }, // Whirl Islands
     { ITEM_PEARL, 1, 0, 0, 192 }, // Whirl Islands
     { ITEM_REVIVE, 1, 0, 0, 193 }, // Whirl Islands
     { ITEM_FULL_RESTORE, 1, 0, 0, 75 }, // Whirl Islands
@@ -113,7 +113,7 @@ const HiddenItemData sHiddenItemParam[] = {
     { ITEM_MAX_POTION, 1, 0, 0, 42 }, // R42
     { ITEM_HYPER_POTION, 1, 0, 0, 43 }, // Mt Mortar Entrance W
     { ITEM_REVIVE, 1, 0, 0, 44 }, // Mt Mortar Entrance E
-    { ITEM_MAX_REPEL, 1, 0, 0, 45 }, // Mt Mortar Back
+    { ITEM_ULTRA_BALL, 1, 0, 0, 45 }, // Mt Mortar Back
     { ITEM_ETHER, 1, 0, 0, 46 }, // Mt Mortar Back
     { ITEM_RARE_CANDY, 1, 0, 0, 140 }, // Mt Mortar Back
     { ITEM_ULTRA_BALL, 1, 0, 0, 141 }, // Mt Mortar Back
@@ -201,7 +201,7 @@ const HiddenItemData sHiddenItemParam[] = {
     { ITEM_RARE_CANDY, 1, 0, 0, 114 }, // Cinnabar
     { ITEM_IRON, 1, 0, 0, 166 }, // Cinnabar
     { ITEM_STAR_PIECE, 1, 0, 0, 167 }, // Cinnabar
-    { ITEM_ESCAPE_ROPE, 1, 0, 0, 88 }, // Seafoam Islands
+    { ITEM_ULTRA_BALL, 1, 0, 0, 88 }, // Seafoam Islands
     { ITEM_ICE_HEAL, 1, 0, 0, 89 }, // Seafoam Islands
     { ITEM_PEARL, 1, 0, 0, 90 }, // Seafoam Islands
     { ITEM_PEARL, 1, 0, 0, 91 }, // Seafoam Islands

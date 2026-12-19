@@ -10,7 +10,6 @@
 #define FLAG_HIDE_UNION_CAVE_INSECT_PLATE 1359
 #define FLAG_HIDE_ITEMBALL_D39R0101_ICICLE_PLATE 1111
 #define FLAG_GOT_OLIVINE_LIGHTHOUSE_IRON_PLATE 1358
-#define FLAG_HIDE_ITEMBALL_D15R0103_ESCAPE_ROPE 1064
 
 static const u8 sFieldWeights[PICKUP_POOL_COUNT] = {
     [PICKUP_POOL_TREASURES] = 20,
@@ -73,9 +72,6 @@ void FieldPickup_FieldRun(SCRIPTCONTEXT *ctx, u16 action, const PickupPool *pool
             *quantity = 1;
         } else if (action == FIELD_PICKUP_CHECK_GROUND && flag == FLAG_GOT_OLIVINE_LIGHTHOUSE_IRON_PLATE) {
             *item = ITEM_IRON_PLATE;
-            *quantity = 1;
-        } else if (action == FIELD_PICKUP_CHECK_GROUND && flag == FLAG_HIDE_ITEMBALL_D15R0103_ESCAPE_ROPE) {
-            *item = ITEM_ESCAPE_ROPE;
             *quantity = 1;
         } else if (flag != 0) {
             PickReward(Sav2_PlayerData_GetProfileAddr(save)->id, flag, pools, item, quantity);

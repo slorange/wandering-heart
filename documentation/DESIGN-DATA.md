@@ -19,17 +19,17 @@ Renewable coin prizes at each Game Corner's prize clerks.
 
 | Category | Prizes |
 | -------- | ------ |
-| Pokémon | Rotom, Wobbuffet, Smeargle |
+| Pokémon | Tyrogue (250 Coins), Smeargle (500), Rotom (750) |
 | TMs | TM43, TM44, TM46, TM64, TM83, TM90 |
-| Held Items | Bright Powder, Quick Claw, Wide Lens, Metronome |
+| Held Items | Quick Claw (300 Coins), Metronome (400), Wide Lens (500), Bright Powder (750) |
 
 ## Celadon Game Corner
 
 | Category | Prizes |
 | -------- | ------ |
-| Pokémon | Porygon, Eevee, Castform |
+| Pokémon | Castform (250 Coins), Eevee (500), Porygon (750) |
 | TMs | TM41, TM49, TM58, TM67, TM82 |
-| Held Items | Focus Band, Zoom Lens, Scope Lens, Amulet Coin |
+| Held Items | Focus Band (300 Coins), Zoom Lens (400), Scope Lens (500), Amulet Coin (750) |
 
 ---
 
@@ -107,14 +107,14 @@ The following eight regional evolutions branch directly from the original Gen I�
 
 ## Badge-gated shelf (most shops)
 
-Poké / Great / Ultra / Net / Repeat / Timer Balls; Repels; Escape Rope; Poké Doll; Sitrus & Lum Berries; **Flash and Headbutt TMs**; Cleanse Tag; held battle items through Life Orb — each row gated by **minimum badge count** (0–12).
+Poké / Great / Ultra / Net / Repeat / Timer Balls; Poké Doll; Sitrus & Lum Berries; **Flash and Headbutt TMs**; held battle items through Life Orb — each row gated by **minimum badge count** (0–12).
 
 ## Goldenrod & Celadon department stores
 
 | Floor | Stock |
 | ----- | ----- |
-| **2F (upper)** | **Goldenrod:** Poké Balls, Repels, Escape Rope, Doll, Cheri → Persim berries — **Celadon:** same berry aisle as vanilla-style upper 2F |
-| **2F (lower)** | **Goldenrod:** **Linking Cord**, Chilan Berry, Silk Scarf, Roseli Berry, Fairy Feather — **Celadon:** Poké Balls, Repels, Escape Rope, Doll |
+| **2F (upper)** | **Goldenrod:** Poké Balls, Doll, Cheri → Persim berries — **Celadon:** same berry aisle as vanilla-style upper 2F |
+| **2F (lower)** | **Goldenrod:** **Linking Cord**, Chilan Berry, Silk Scarf, Roseli Berry, Fairy Feather — **Celadon:** Poké Balls, Doll |
 | **TM floor** | **Celadon 3F:** TM12, 21, 28, 76, 78 — **Goldenrod 5F:** TM16, 17, 33, 54, 63 |
 | **Battle items** | **Celadon 5F left / Goldenrod 3F:** Power Bracer–Weight + Macho Brace (replaces X items) |
 | **Vitamins** | Protein–HP Up + **Rare Candy**, **PP Up**, **PP Max** |
@@ -142,7 +142,7 @@ Themed Evolution items, held items, resist berries:
 | Blackthorn / Battle Frontier | Dragon Scale, Dragon Fang, Haban Berry |
 | Mt. Moon Square | Moon Stone |
 | Mahogany | Poké Ball, Ice Stone, Never-Melt Ice, Yache Berry, Razor Claw |
-| Indigo Plateau | Ultra & Timer Balls, Max Repel, Lum Berry, Leftovers, Shell Bell, Focus Sash, Choice Band / Specs / Scarf, Life Orb |
+| Indigo Plateau | Ultra & Timer Balls, Lum Berry, Leftovers, Shell Bell, Focus Sash, Choice Band / Specs / Scarf, Life Orb |
 
 ---
 

@@ -392,9 +392,21 @@ const struct ItemUseFuncDat sNewItemFieldUseFuncs[] = {
 
 extern const struct ItemUseFuncDat sItemFieldUseFuncs[NUM_VANILLA_FIELD_USE_FUNCS];
 
+void LONG_CALL FieldSystem_CreateTask(FieldSystem *field, TaskFunc func, void *env);
+BOOL LONG_CALL Task_EscapeRope(TaskManager *task);
+
+static BOOL ItemFieldUseFunc_EscapeRope(struct ItemFieldUseData *data)
+{
+    FieldSystem_CreateTask(data->fieldSystem, Task_EscapeRope, NULL);
+    return FALSE;
+}
+
 void *LONG_CALL GetItemFieldUseFunc(int funcType, u16 itemType)
 {
     const struct ItemUseFuncDat *useFunc;
+    // Keep the native Escape Rope menu and location check for both paths.
+    if (itemType == 21 && funcType == USE_ITEM_TASK_FIELD)
+        return ItemFieldUseFunc_EscapeRope;
     if (itemType >= NUM_VANILLA_FIELD_USE_FUNCS) {
         u16 index = itemType - NUM_VANILLA_FIELD_USE_FUNCS;
         if (index >= NELEMS(sNewItemFieldUseFuncs)) {

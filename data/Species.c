@@ -20436,7 +20436,7 @@ const SpeciesDataEntry sSpeciesData[MAX_SPECIES_INCLUDING_FORMS + 1] = {
                 .speed = 0,
             },
             .wildHeldItems = {
-                .common = ITEM_CLEANSE_TAG,
+                .common = ITEM_NONE,
                 .rare = ITEM_COLBUR_BERRY,
             },
             .genderRatio = 127,
@@ -24711,7 +24711,7 @@ const SpeciesDataEntry sSpeciesData[MAX_SPECIES_INCLUDING_FORMS + 1] = {
                 .speed = 0,
             },
             .wildHeldItems = {
-                .common = ITEM_CLEANSE_TAG,
+                .common = ITEM_NONE,
                 .rare = ITEM_COLBUR_BERRY,
             },
             .genderRatio = 127,
