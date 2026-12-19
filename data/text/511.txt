@@ -1,0 +1,35 @@
+My name is Mr. Game!\rMy heart pounds with excitement when\npeople enjoy my Coin game!\rIn fact, that’s what I live for!\nYou look like quite a challenger!\rWhy don’t you play my Coin game?\fYou can get fabulous prizes if you\nmanage to collect a lot of Coins. {YESNO 0}
+  
+   
+All right!\nHere is your Coin Case!\r
+Show me how you play and make\nmy heart pound with excitement!\r
+Playing my Coin game will make your\nheart and my heart both pound with\fexcitement, you know?
+My name is Mr. Game!\rMy heart pounds with excitement when\npeople enjoy my Coin game!\rIn fact, that’s what I live for!\nGo ahead and play it!\fMake my heart pound with excitement!
+Go ahead and play my Coin game!\nMake my heart pound with excitement!
+What a feeling!\nNothing beats Coin-game spectatorship!\rOh! I almost forgot!\rYou can go to the building next door\nand exchange your Coins for prizes.
+Did you come back to play\nmy Coin game?
+It seems you need a Coin Case\nto play...\r
+Mr. Game: Aha!\nYou must be here to play my Coin game!\rCome here and I’ll give you a Coin Case!
+Mr. Game: Show me how you play and\nmake my heart pound with excitement!\r
+Mr. Game: Huh?\rWhy don’t you sit across from me\nand show me how you play?
+Yo, legend in the making!\nDo you play this Coin game, too?\rI’ve been trying for the prize Pokémon,\nbut that’s a tough game to beat!
+How many Coins\nwould you like to buy?
+50 Coins   $1,000
+500 Coins  $10,000
+Cancel
+You’ll need a Coin Case first.\nTalk to Mr. Game at the table!
+Sorry, you don’t have enough money.
+There’s no room for that many Coins\nin your Coin Case.
+Here are your 50 Coins.\nGood luck!
+Here are your 500 Coins.\nGood luck!
+Come back anytime!
+Welcome! Would you like to buy\nor sell Coins?
+Buy Coins
+Sell Coins
+How many Coins would you like\nto sell?
+50 Coins   $500
+500 Coins  $5,000
+Here’s $500 for your 50 Coins!
+Here’s $5,000 for your 500 Coins!
+Sorry, you don’t have enough Coins.
+You can’t carry that much money.\nCome back after spending some!

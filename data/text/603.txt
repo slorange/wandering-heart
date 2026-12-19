@@ -4,7 +4,7 @@ Sorry! You need more Coins. {YESNO 0}
 {STRVAR_1 8, 0, 0}.\nIs that right? {YESNO 0}
 Here you go!\r
 Sorry. You can’t carry any more.\r
-Your party’s full!\nPlease make some room before you\fcome back.
+There is no room in your party\nor your PC. No Coins were taken.
 Would you like {STRVAR_1 0, 1, 0}? {YESNO 0}
 {STRVAR_1 3, 0, 0} received\nthe {STRVAR_1 0, 1, 0}! {YESNO 0}
 Welcome!\rWe exchange your Coins for\nfabulous prizes! {YESNO 0}
@@ -12,19 +12,19 @@ You put away the {STRVAR_1 8, 0, 0}\nin the {STRVAR_1 18, 1, 0} Pocket. {YESNO 0
 CANCEL
 TECHNICAL MACHINE
 HELD ITEMS
-SECRET POWER\n50 Coins
-EXPLOSION\n50 Coins
-REST\n50 Coins
-THIEF\n50 Coins
-SUBSTITUTE\n50 Coins
-NATURAL GIFT\n50 Coins
-BRIGHT POWDER\n50 Coins
-QUICK CLAW\n50 Coins
-WIDE LENS\n50 Coins
-METRONOME\n50 Coins
-ROTOM{CURSOR_X 103}50 Coins
-TYROGUE{CURSOR_X 90}50 Coins
-SMEARGLE{CURSOR_X 90}50 Coins
+SECRET POWER\n100 Coins
+EXPLOSION\n100 Coins
+REST\n100 Coins
+THIEF\n100 Coins
+SUBSTITUTE\n100 Coins
+NATURAL GIFT\n100 Coins
+BRIGHT POWDER\n750 Coins
+QUICK CLAW\n300 Coins
+WIDE LENS\n500 Coins
+METRONOME\n400 Coins
+ROTOM{CURSOR_X 104}750 Coins
+TYROGUE{CURSOR_X 104}250 Coins
+SMEARGLE{CURSOR_X 104}500 Coins
 My name is Mr. Game!\rMy heart pounds with excitement when\npeople enjoy my Coin game!\rIn fact, that’s what I live for!\nYou look like quite a challenger!\rWhy don’t you play my Coin game?\rYou can get fabulous prizes if\nyou manage to collect a lot\fof Coins. {YESNO 0}
   
    
@@ -39,3 +39,24 @@ It seems you need a Coin Case\nto play...\r
 Mr. Game: Aha!\rYou must be here to play my Coin game!\nCome here and I’ll give you a Coin Case!
 Mr. Game: Show me how you play and\nmake my heart pound with excitement!\r
 Mr. Game: Huh?\rWhy don’t you sit across from me\nand show me how you play?
+How many Coins\nwould you like to buy?
+50 Coins   $1,000
+500 Coins  $10,000
+Cancel
+You’ll need a Coin Case first.\nTalk to Mr. Game at the table!
+Sorry, you don’t have enough money.
+There’s no room for that many Coins\nin your Coin Case.
+Here are your 50 Coins.\nGood luck!
+Here are your 500 Coins.\nGood luck!
+Come back anytime!
+Welcome! Would you like to buy\nor sell Coins?
+Buy Coins
+Sell Coins
+How many Coins would you like\nto sell?
+50 Coins   $500
+500 Coins  $5,000
+Here’s $500 for your 50 Coins!
+Here’s $5,000 for your 500 Coins!
+Sorry, you don’t have enough Coins.
+You can’t carry that much money.\nCome back after spending some!
+Your new Pokémon was sent\nto your PC.

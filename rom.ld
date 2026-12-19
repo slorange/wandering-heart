@@ -393,6 +393,7 @@ ClearScriptFlagPassSave = 0x020665A4 | 1;
 CheckScriptFlagPassSave = 0x020665AC | 1;
 Sav2_PlayerData_GetProfileAddr = 0x02028E9C | 1;
 Save_PlayerData_GetOptionsAddr = 0x02028EA8 | 1;
+Save_PlayerData_GetCoinsAddr = 0x02028EB4 | 1;
 
 /* rtc functions */
 Party_ResetAllShayminToLandForme = 0x02071E2C | 1;

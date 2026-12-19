@@ -221,7 +221,7 @@ An item to be held by a Pokémon.\nIt snaps the user out of move-binding\neffect
 An item to be held by a Pokémon.\nThis curious headband boosts Attack\nbut only allows the use of one move.
 An item to be held by a Pokémon.\nWhen the holder successfully inflicts\ndamage, the target may also flinch.
 An item to be held by a Pokémon.\nIt’s a shiny silver powder that boosts\nthe power of the holder’s Bug-type moves.
-An item to be held by a Pokémon.\nIt doubles any prize money received\nif the holding Pokémon joins a battle.
+If the holder joins battle, earn Coins\nfrom Trainer wins and double the\nCoins earned with Pay Day.
 An item to be held by a Pokémon.\nIt helps keep wild Pokémon away when\nthe holder is the head of the party.
 A wondrous orb to be held by Latios or\nLatias. It boosts the power of their\nPsychic- and Dragon-type moves.
 An item to be held by Clamperl.\nThis fang gleams a sharp silver\nand boosts Clamperl’s Sp. Atk stat.

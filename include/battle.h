@@ -1059,7 +1059,8 @@ struct BattleStruct {
     u8 futureSightHitTurn : 1;
     u8 futureSightNoAttacker : 1;
     u8 futureSightSTAB : 1;
-    u8 gemBoostingMovePadding : 4;
+    u8 amuletCoinActive : 1; // Persists after the holder switches out.
+    u8 gemBoostingMovePadding : 3;
 
     int currentMoveSwitchStatus;
 
@@ -1073,6 +1074,7 @@ struct BattleStruct {
     // Per-party-mon damaging hits this battle. ServerInit zeroes these; switching/revival must not.
     u8 rageFistHits[4][6];
     u8 criticalEvolutionSlots; // Completed streaks survive switching until battle end.
+    u32 trainerPrizeMoney; // Snapshot before the victory messages and Pickup reuse script variables.
 };
 
 enum {

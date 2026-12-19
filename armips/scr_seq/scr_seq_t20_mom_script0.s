@@ -6,6 +6,7 @@
 .include "armips/include/soundeffects.s"
 .include "armips/include/vars.s"
 
+.equ ITEM_COIN_CASE, 444
 .equ ITEM_BIKE, 450
 .equ ITEM_FASHION_CASE, 435
 .equ ITEM_VS_RECORDER, 465
@@ -202,6 +203,7 @@ _mom_begin:
     giveitem_no_check ITEM_PASS, 1
     giveitem_no_check ITEM_BERRY_POTS, 1
     giveitem_no_check ITEM_BIKE, 1
+    giveitem_no_check ITEM_COIN_CASE, 1
     giveitem ITEM_FASHION_CASE, 1, VAR_SPECIAL_RESULT
     setflag FLAG_HIDE_GOLDENROD_UNDERGROUND_FRIEND
     setvar VAR_UNK_40F8, 1

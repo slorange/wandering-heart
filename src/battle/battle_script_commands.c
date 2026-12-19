@@ -34,7 +34,10 @@ typedef BOOL (*btl_scr_cmd_func)(void *bw, struct BattleStruct *sp);
 #define START_OF_NEW_BTL_SCR_CMDS 0xE1
 extern const btl_scr_cmd_func BattleScriptCmdTable[];
 
-enum { BATTLE_CMD_CALC_HIDDEN_POWER_PARAMS = 119 };
+enum {
+    BATTLE_CMD_PAY_PRIZE_MONEY = 68,
+    BATTLE_CMD_CALC_HIDDEN_POWER_PARAMS = 119,
+};
 
 // function declarations
 BOOL BattleScriptCommandHandler(void *bw, struct BattleStruct *sp);
@@ -584,7 +587,10 @@ BOOL BattleScriptCommandHandler(void *bw, struct BattleStruct *sp)
 
         if (command < START_OF_NEW_BTL_SCR_CMDS) {
             ret = BattleScriptCmdTable[command](bw, sp);
-            if (command == BATTLE_CMD_CALC_HIDDEN_POWER_PARAMS) {
+            if (command == BATTLE_CMD_PAY_PRIZE_MONEY && sp->skill_arc_index == BATTLE_SUBSCRIPT_BATTLE_WON) {
+                // The native command just populated the amount used by the cash message.
+                sp->trainerPrizeMoney = sp->msg_work;
+            } else if (command == BATTLE_CMD_CALC_HIDDEN_POWER_PARAMS) {
                 int attacker = sp->attack_client;
                 struct PartyPokemon *mon = Battle_GetClientPartyMon(bw, attacker, sp->sel_mons_no[attacker]);
                 u32 type = GetBoxMonData(&mon->box, MON_DATA_HIDDEN_POWER_TYPE, NULL);

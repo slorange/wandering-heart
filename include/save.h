@@ -385,6 +385,7 @@ int LONG_CALL Save_WritePCFooter(SaveData *saveData, struct SaveSlotSpec *spec, 
 u32 LONG_CALL PCModifiedFlags_GetIndexOfNthModifiedBox(u32 flags, u8 last);
 
 void *LONG_CALL SaveBlock2_get(void);
+u16 *LONG_CALL Save_PlayerData_GetCoinsAddr(void *saveData);
 struct SAVE_MISC_DATA *LONG_CALL Sav2_Misc_get(void *saveData);
 struct ScriptState *LONG_CALL SavArray_Flags_get(void *saveData);
 struct PlayerProfile *LONG_CALL Sav2_PlayerData_GetProfileAddr(void *saveData);

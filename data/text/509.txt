@@ -13,7 +13,7 @@ Sorry! You need more coins. {YESNO 0}
 {STRVAR_1 8, 0, 0}.\nIs that right? {YESNO 0}
 Here you go!\r
 Sorry. You can’t carry any more.\r
-Your party’s full!\nPlease make some room\fbefore you come back.
+There is no room in your party\nor your PC. No Coins were taken.
 Would you like {STRVAR_1 0, 1, 0}? {YESNO 0}
 {STRVAR_1 3, 0, 0} received\nthe {STRVAR_1 0, 1, 0}! {YESNO 0}
 Welcome!\rWe exchange your coins for\nfabulous prizes! {YESNO 0}
@@ -21,16 +21,17 @@ You put away the {STRVAR_1 8, 0, 0}\nin the {STRVAR_1 18, 1, 0} Pocket. {YESNO 0
 CANCEL
 TECHNICAL MACHINE
 HELD ITEMS
-ENDURE\n50 Coins
-TORMENT\n50 Coins
-HIDDEN POWER\n50 Coins
-FURY CUTTER\n50 Coins
-CLOSE COMBAT\n50 Coins
-SLEEP TALK\n50 Coins
-FOCUS BAND\n50 Coins
-ZOOM LENS\n50 Coins
-SCOPE LENS\n50 Coins
-AMULET COIN\n50 Coins
-PORYGON{CURSOR_X 90}50 Coins
-EEVEE{CURSOR_X 90}50 Coins
-CASTFORM{CURSOR_X 90}50 Coins
+ENDURE\n100 Coins
+TORMENT\n100 Coins
+HIDDEN POWER\n100 Coins
+SNATCH\n100 Coins
+RECYCLE\n100 Coins
+SLEEP TALK\n100 Coins
+FOCUS BAND\n300 Coins
+ZOOM LENS\n400 Coins
+SCOPE LENS\n500 Coins
+AMULET COIN\n750 Coins
+PORYGON{CURSOR_X 104}750 Coins
+EEVEE{CURSOR_X 104}500 Coins
+CASTFORM{CURSOR_X 104}250 Coins
+Your new Pokémon was sent\nto your PC.

@@ -732,6 +732,7 @@ SCR_SEQ_PATCH_ONLY += $(SCR_SEQ_DEPENDENCIES_DIR)/scr_seq_00007_D02R0101.s
 SCR_SEQ_PATCH_ONLY += $(SCR_SEQ_DEPENDENCIES_DIR)/scr_seq_00181_R05R0202.s
 SCR_SEQ_PATCH_ONLY += $(SCR_SEQ_DEPENDENCIES_DIR)/scr_seq_daycare_egg_pickup.s
 SCR_SEQ_PATCH_ONLY += $(SCR_SEQ_DEPENDENCIES_DIR)/scr_seq_ev_camp.s
+SCR_SEQ_PATCH_ONLY += $(SCR_SEQ_DEPENDENCIES_DIR)/scr_seq_coin_seller.s
 SCR_SEQ_DEPENDENCIES := $(filter-out $(SCR_SEQ_PATCH_ONLY),$(wildcard $(SCR_SEQ_DEPENDENCIES_DIR)/*.s))
 SCR_SEQ_ALPH_NOTICE_DEPS := scripts/build/patch_alph_roamer_notice.py armips/include/unown_roamer_release.inc armips/include/flags.s
 SCR_SEQ_NEW_BARK_PATCH_DEPS := scripts/build/patch_new_bark_intro.py tools/patch_scr_seq_t20_mom.py
@@ -764,6 +765,7 @@ $(SCR_SEQ_NARC): $(wildcard tools/patch_scr_seq_*_rod_guru.py) tools/patch_scr_s
 $(SCR_SEQ_NARC): tools/append_scr_seq_script.py scripts/build/patch_cerulean_story.py
 $(SCR_SEQ_NARC): tools/patch_scr_seq_gym_brock.py
 
+$(SCR_SEQ_NARC): scripts/build/patch_coin_seller.py
 $(SCR_SEQ_NARC): $(SCR_SEQ_DEPENDENCIES) $(SCR_SEQ_PATCH_ONLY) $(SCR_SEQ_ALPH_NOTICE_DEPS) armips/include/gym_pokemon_hint_menu.inc $(SCR_SEQ_NEW_BARK_PATCH_DEPS) $(SCR_SEQ_VIOLET_GATE_PATCH) armips/include/openworld_story_skip_flags.inc include/config.h scripts/build/patch_bug_contest_daily.py scripts/build/patch_route30_apricorn_box.py scripts/build/patch_route30_story.py tools/append_scr_seq_script.py scripts/build/patch_shard_traders.py scripts/build/patch_field_hm_badges.py scripts/build/patch_r32_outdoor_rod_guru.py scripts/build/patch_center_relearner.py scripts/build/patch_center_apricorn.py scripts/build/patch_center_abra.py scripts/build/patch_center_rest.py scripts/build/patch_center_researchers.py
 	$(PYTHON) tools/extract_scr_seq_vanilla.py $(SCR_SEQ_DIR)
 	$(PYTHON) -m scripts.build.patch_pallet_story $(SCR_SEQ_DIR)
@@ -885,6 +887,7 @@ $(SCR_SEQ_NARC): $(SCR_SEQ_DEPENDENCIES) $(SCR_SEQ_PATCH_ONLY) $(SCR_SEQ_ALPH_NO
 	$(PYTHON) scripts/build/verify_falkner_gym_hm_patch.py $(SCR_SEQ_DIR)/2_877
 	$(PYTHON) tools/patch_scr_seq_game_corner.py $(SCR_SEQ_DIR)/2_910 $(SCR_SEQ_DIR)/2_804
 	$(PYTHON) scripts/build/verify_game_corner_patch.py $(SCR_SEQ_DIR)/2_910 $(SCR_SEQ_DIR)/2_804
+	$(PYTHON) scripts/build/patch_coin_seller.py scripts $(SCR_SEQ_DIR)
 	$(PYTHON) scripts/build/patch_field_pickups.py $(SCR_SEQ_DIR)
 	$(PYTHON) -m scripts.build.verify_rod_guru_layouts $(SCR_SEQ_DIR)
 	$(NARCHIVE) create $@ $(SCR_SEQ_DIR) -nf
@@ -900,6 +903,7 @@ ZONE_EVENT_TARGET := $(FILESYS)/a/0/3/2
 ZONE_EVENT_DEPENDENCIES_DIR := data/zone_event
 ZONE_EVENT_JSONS := $(wildcard $(ZONE_EVENT_DEPENDENCIES_DIR)/*.json)
 ZONE_EVENT_PATCH_SCRIPTS := $(wildcard tools/patch_zone_event*.py) scripts/dev/verify_olivine_rod_guru_zone_event.py scripts/dev/verify_start_city_patch.py scripts/dev/verify_saffron_mart_clerks.py scripts/build/patch_r32_outdoor_rod_guru.py scripts/build/patch_center_relearner.py scripts/build/patch_center_apricorn.py scripts/build/patch_center_abra.py scripts/build/patch_center_researchers.py
+ZONE_EVENT_PATCH_SCRIPTS += scripts/build/patch_coin_seller.py
 ZONE_EVENT_PATCH_SCRIPTS += scripts/build/patch_apricorn_trees.py
 ZONE_EVENT_PATCH_SCRIPTS += scripts/dev/verify_r12_rod_guru_zone_event.py
 ZONE_EVENT_PATCH_SCRIPTS += scripts/build/patch_route27_story.py
@@ -974,6 +978,7 @@ $(ZONE_EVENT_NARC): $(ZONE_EVENT_DEPENDENCIES)
 	$(PYTHON) scripts/build/patch_center_relearner.py events $(ZONE_EVENT_DIR)/2_163
 	$(PYTHON) scripts/build/patch_center_apricorn.py events $(ZONE_EVENT_DIR)/2_163
 	$(PYTHON) scripts/build/patch_center_abra.py events $(ZONE_EVENT_DIR)/2_163
+	$(PYTHON) scripts/build/patch_coin_seller.py events $(ZONE_EVENT_DIR)
 	$(PYTHON) scripts/build/patch_center_researchers.py events $(ZONE_EVENT_DIR)/2_163
 	$(PYTHON) tools/patch_zone_event_olivine_gym_story.py $(ZONE_EVENT_DIR)/2_074
 	$(PYTHON) scripts/dev/verify_olivine_rod_guru_zone_event.py $(ZONE_EVENT_DIR)/2_216

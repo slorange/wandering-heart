@@ -334,6 +334,43 @@ static void PrepareExperience(struct EXP_CALCULATOR *expcalc, struct BattleExper
 
 extern const u8 sHoneyGatherChanceTable[10];
 
+// Return the actual credited amount for the victory message.
+static u32 AwardGameCornerCoins(struct BattleSystem *bw, struct BattleStruct *sp)
+{
+    if (bw->battleType & (BATTLE_TYPE_NO_EXPERIENCE | BATTLE_TYPE_TUTORIAL)) {
+        return 0;
+    }
+
+    // Pay Day accumulates 5 yen per level. Convert at 20 yen per Coin,
+    // with a 50% boost and a further doubling for Amulet Coin.
+    u32 coins = sp->koban_counter * 3 / (sp->amuletCoinActive ? 20 : 40);
+    if (sp->koban_counter && !coins) {
+        coins = 1;
+    }
+    if (sp->amuletCoinActive && (bw->battleType & BATTLE_TYPE_TRAINER)) {
+        coins += sp->trainerPrizeMoney / 50; // 40% of prize / 20 yen
+    }
+    if (!coins) {
+        return 0;
+    }
+
+    u16 *balance = Save_PlayerData_GetCoinsAddr(SaveBlock2_get());
+    if (*balance >= 50000) {
+        return 0;
+    }
+    if (coins > 50000u - *balance) {
+        coins = 50000u - *balance;
+    }
+    // Credit Amulet Coin in the message only for extra Coins actually received.
+    u32 payDayOnly = sp->koban_counter * 3 / 40;
+    if (sp->koban_counter && !payDayOnly) {
+        payDayOnly = 1;
+    }
+    sp->temp_work = coins > payDayOnly;
+    *balance += coins;
+    return coins;
+}
+
 static BOOL GenerateEndOfBattleItem(struct BattleSystem *bw, struct BattleStruct *sp)
 {
     int i, j, k;
@@ -343,6 +380,7 @@ static BOOL GenerateEndOfBattleItem(struct BattleSystem *bw, struct BattleStruct
     u32 quantityPickedUp = 0, partyIndex = 0, itemPickedUp = ITEM_NONE;
 
     IncrementBattleScriptPtr(sp, 1);
+    sp->koban_counter = AwardGameCornerCoins(bw, sp);
 
     for (i = 0; i < Battle_GetClientPartySize(bw, 0); i++) {
         mon = Battle_GetClientPartyMon(bw, 0, i);

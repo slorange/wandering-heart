@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
+from append_scr_seq_script import find_scrdef_end, script_offset
 from patch_scr_seq_game_corner import (  # noqa: E402
     CELADON_COST_PATCHES,
     CELADON_PATCHES,
@@ -28,6 +29,10 @@ def check(path: Path, patches, cost_patches, species_patches, label: str) -> boo
     data = path.read_bytes()
     print(f"{path.name}: {len(data)} bytes ({label})")
     try:
+        # Prize offsets refer to the original five-entry Goldenrod bank.
+        # Also support standalone verification after the seller is appended.
+        if path.name == "2_910" and find_scrdef_end(data)[1] == 6:
+            data = data[:20] + data[24:script_offset(data, 5)]
         validate_patches(data, patches, label)
         validate_cost_patches(data, cost_patches, label)
         validate_species_patches(data, species_patches, label)

@@ -1905,8 +1905,8 @@ International HGSS prize menus are **hardcoded scr_seq** (not the unused `sDPPlG
 
 | Corner | Pokémon prizes (menu order) |
 | ------ | ----------------------------- |
-| Goldenrod | Rotom, Tyrogue, Smeargle |
-| Celadon | Porygon, Eevee, Castform |
+| Goldenrod | Tyrogue, Smeargle, Rotom |
+| Celadon | Castform, Eevee, Porygon |
 
 | Corner | Map | scr_seq member | Text bank |
 | ------ | --- | -------------- | --------- |
@@ -1919,22 +1919,22 @@ International HGSS prize menus are **hardcoded scr_seq** (not the unused `sDPPlG
 
 | Corner | TMs (menu order) |
 | ------ | ---------------- |
-| Goldenrod | TM43 Secret Power, TM64 Explosion, TM44 Rest, TM46 Thief, TM90 Substitute, TM83 Natural Gift |
-| Celadon | TM58 Endure, TM41 Torment, TM49 Snatch, TM67 Recycle, TM82 Sleep Talk |
+| Goldenrod | TM43 Secret Power, TM44 Rest, TM46 Thief, TM64 Explosion, TM83 Natural Gift, TM90 Substitute |
+| Celadon | TM41 Torment, TM49 Snatch, TM58 Endure, TM67 Recycle, TM82 Sleep Talk |
 
 | Corner | Held items (menu order) |
 | ------ | ----------------------- |
-| Goldenrod | Bright Powder, Quick Claw, Wide Lens, Metronome |
+| Goldenrod | Quick Claw, Metronome, Wide Lens, Bright Powder |
 | Celadon | Focus Band, Zoom Lens, Scope Lens, Amulet Coin |
 
-**Coin costs (temporary):** every TM, held item, and Pokémon prize is **50 Coins** (`PRIZE_COIN_COST` in `patch_scr_seq_game_corner.py`). Flat pricing is a playtest shortcut. Restore tiered costs when [Future-14](DESIGN-FUTURE.md#future-14-other-potential-changes) settles Coin income.
+**Coin costs:** All Game Corner TMs cost 100 Coins. Both cities display held items at 300/400/500/750 and Pokémon at 250/500/750. The patcher sorts complete menu entries with their return values, keeping the original purchase branches in place. Both version-exclusive slots map to Tyrogue, leaving Smeargle on the 500-Coin Dratini branch. Update both the balance checks and deductions in `tools/patch_scr_seq_game_corner.py` and the matching text labels when adjusting prices.
 
 ### Files
 
 | File | Role |
 | ---- | ---- |
 | `tools/patch_scr_seq_game_corner.py` | Item-id, coin-cost, species-variable, and prize-level `u16` patches in `2_910` / `2_804` after vanilla extract |
-| `scripts/build/verify_game_corner_patch.py` | Patched item ids, costs, species, level 10 GiveMon commands, party-space gates, and protected Goldenrod jumps |
+| `scripts/build/verify_game_corner_patch.py` | Patched item ids, costs, species, level 10 prize commands, PC delivery branches, menu order and protected Goldenrod jumps |
 | `data/text/603.txt`, `data/text/509.txt` | Prize menu labels (TMs, held items, Pokémon) |
 
 **Build:** wired in `narcs.mk` after gym scr_seq patches.
@@ -1947,15 +1947,15 @@ International HGSS prize menus are **hardcoded scr_seq** (not the unused `sDPPlG
 
 **Celadon Condominiums.** The Sound Designer gives GB Sounds on first contact. The rooftop Poké Ball at (15, 1) beside the east railing gives a level 10 Eevee and sets flag 1348 only after command 41 confirms party or PC delivery. The Spell Tag story checks the scaled clock through command 40. Flags 1346 and 1347 record the Erika/Jasmine and Falkner/Janine conversations independently of phone contacts. Each requires both participants’ badges and leaves the first leader available for photos.
 
-**Prize level:** all Pokémon prizes at both clerks arrive at **level 10** (`PRIZE_LEVEL` in `tools/patch_scr_seq_game_corner.py`). Each clerk assigns the selected species to variable **0x4002**, then calls one shared **GiveMon** command (**137**): offset **2744** in Goldenrod member **910**, **2359** in Celadon member **804**. The level argument is the `u16` at command offset **+4**; vanilla was **15**.
+**Prize delivery:** Both clerks store the species in variable **0x4002**. The patcher bypasses the six-member rejection and replaces vanilla GiveMon at **2744** (910) and **2359** (804) with a jump to command **42**. GiveMonWithStorage returns 0 for failure without charge, 1 for party or 2 for PC. Both successes enter the original deduction logic. Offsets precede the Goldenrod seller script table expansion.
 
 **Celadon false party-full fix (formerly KB-15; user-tested Nov 16, 2026):** the coin-cost patch at **2209** mistook bytes **05 0D** for price **3333**. Those bytes are actually the conditional-branch condition **5** and the first byte of relative jump **13**, immediately after the party-count comparison against six. Writing **50** corrupted the branch that skips the full-party message. Remove this cost entry; the real 3333-Coin comparison and deduction operands are at **2284** and **2402**. A species patch at **2359** also mistook the GiveMon opcode **137** for Porygon and replaced the command with **351**; remove that entry too. Castform is selected by the species-variable assignment at **2189**.
 
 **Goldenrod control-flow cleanup:** remove species entries at **2621**, **2657**, **2693**, and **2814**. Their vanilla values **23 / 23 / 23 / 27** are relative jump offsets, not species operands. Goldenrod purchases appeared fine in the user's initial test; these were additional confirmed bytecode errors, not the confirmed source of the Celadon symptom.
 
-**Guard against recurrence:** a matching numeric value alone does not prove an offset is an item, price, or species operand. `validate_pokemon_flow` checks both complete vanilla party-space gates, both GiveMon commands (opcode, species variable, level, remaining arguments), and the four protected Goldenrod jumps. The patcher and build verifier both call it. Verification passed on the rebuilt scripts; the user confirmed the playable fix and level change. Existing saves work; reload the rebuilt `test.nds` in DeSmuME.
+**Guard against recurrence:** a matching numeric value alone does not prove an offset is an item, price, or species operand. `validate_pokemon_flow` checks the storage branches, menu entries and the four protected Goldenrod jumps. The patcher and build verifier both call it. Verification passed on the rebuilt scripts; the user confirmed the playable fix and level change. Existing saves work; reload the rebuilt `test.nds` in DeSmuME.
 
-**Coin income:** players earn Coins through **Voltorb Flip** on the casino floor (scr_seq **806** / `CasinoGame` in **910**). [Future-14](DESIGN-FUTURE.md#future-14-other-potential-changes) lists potential additional sources.
+**Coin income:** Voltorb Flip, Pay Day, Amulet Coin and the two exchange clerks. Field command **43** handles sales of 50 or 500 Coins at ¥10 each, checking available Coins and wallet space before updating either balance.
 
 **Changing TMs later:** edit replacement tables in `patch_scr_seq_game_corner.py`, update menu strings in the text banks (keep `{CURSOR_X …}` padding if renaming), rebuild.
 

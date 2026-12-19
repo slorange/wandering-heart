@@ -28,10 +28,9 @@ Implemented or suspected-fixed items that still need an in-game playtest before 
 ---
 
 ## Remaining Features
-
+- Look into Trainer payouts, something is off.
 - **New key items** - reusable Escape Rope, toggleable Repel
 - **Starting city and starter selection** — move both choices from Mom’s script to Oak’s intro so players make them before waking up.
-- **Game Corner Coin income** — Currently all prizes cost 50 Coins. Players currently earn Coins through **Voltorb Flip**. Add option to buy Coins for ¥. Consider making Amulet Coin (and Payday Move) drop Coins instead of increased ¥.
 - **Move Tutor** — get a complete list of available Move Tutors and make a Pokemon Center guy that teaches all of them for a fee. Current move tutors stay in their vanilla locations as a free option
 - **Post-battle party heal timing** - Healing currently waits for the first overworld step to avoid battle-overlay crashes. Move recovery to the end of battle when returning to the field.
 - Pokedex needs to only show mons that are in the game.

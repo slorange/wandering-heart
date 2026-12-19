@@ -956,9 +956,13 @@ int UNUSED SwitchInAbilityCheck(void *bw, struct BattleStruct *sp)
             }
         } break;
         case SWITCH_IN_CHECK_AMULET_COIN: {
-            for (i = 0; i < client_set_max; i++) {
-                client_no = sp->turnOrder[i];
-                if (BattleItemDataGet(sp, sp->battlemon[client_no].item, 1) == HOLD_EFFECT_MONEY_UP) {
+            // Check each active slot directly, including the lead before turn order is established.
+            for (client_no = 0; client_no < client_set_max; client_no++) {
+                if (sp->battlemon[client_no].item == ITEM_AMULET_COIN) {
+                    if (ClientBelongsToPlayer(bw, client_no)) {
+                        sp->amuletCoinActive = TRUE;
+                    }
+                } else if (BattleItemDataGet(sp, sp->battlemon[client_no].item, 1) == HOLD_EFFECT_MONEY_UP) {
                     sp->money_multiplier = 2;
                 }
             }

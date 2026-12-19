@@ -696,6 +696,7 @@ arm9 PartyMenu_LearnMoveToSlot 0208254C 3
 
 #ifdef MART_EXPANSION
 arm9 ScrCmd_MartBuy 02048060 1
+0003 Mart_GetPurchasePrice 02258132 bl
 #endif
 
 #ifdef OPENWORLD_FIELD_MOVES_NO_BADGE_GATE

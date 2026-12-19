@@ -51,6 +51,9 @@
 #define SCRIPT_NEW_CMD_EV_CAMP                      39
 #define SCRIPT_NEW_CMD_IS_NIGHT                    40
 #define SCRIPT_NEW_CMD_GIFT_EEVEE                  41
+#define SCRIPT_NEW_CMD_GAME_CORNER_PRIZE           42
+#define SCRIPT_NEW_CMD_SELL_COINS                  43
+#define SCRIPT_NEW_CMD_BUY_COINS                   44
 #define SCRIPT_NEW_CMD_MAX 256
 #define FOSSIL_RESTORATION_FEE             500
 
@@ -157,7 +160,7 @@ static BOOL PlayFieldMoveAnimation(SCRIPTCONTEXT *ctx, u16 user)
     if (!mon)
         return FALSE;
 
-    // The native animation retains the Pokémon until its wait callback completes.
+    // The native animation retains the PokÃ©mon until its wait callback completes.
     struct PartyPokemon *performer;
     ScrCmdFunc wait = CutAnimation_Wait;
     if (user < FIELD_MOVE_NO_USER) {
@@ -391,6 +394,35 @@ BOOL Script_RunNewCmd(SCRIPTCONTEXT *ctx)
     }
 
     switch (sw) {
+    case SCRIPT_NEW_CMD_BUY_COINS:
+    case SCRIPT_NEW_CMD_SELL_COINS: {
+        void *save = ctx->fsys->savedata;
+        struct PlayerProfile *profile = Sav2_PlayerData_GetProfileAddr(save);
+        u16 *coins = Save_PlayerData_GetCoinsAddr(save);
+        BOOL buy = sw == SCRIPT_NEW_CMD_BUY_COINS;
+        u32 amount = arg0 * (buy ? 20u : 10u);
+        // 0 = insufficient funds, 2 = destination full, 1 = exchanged.
+        if ((arg0 != 50 && arg0 != 500) || (buy ? profile->money < amount : *coins < arg0)) {
+            SetScriptVar(0x800C, 0);
+        } else if (buy ? *coins > 50000u - arg0 : profile->money > 999999u - amount) {
+            SetScriptVar(0x800C, 2);
+        } else {
+            if (buy) {
+                profile->money -= amount;
+                *coins += arg0;
+            } else {
+                *coins -= arg0;
+                profile->money += amount;
+            }
+            SetScriptVar(0x800C, 1);
+        }
+        break;
+    }
+    case SCRIPT_NEW_CMD_GAME_CORNER_PRIZE:
+        // Both clerks store the confirmed species in 0x4002.
+        SetScriptVar(0x800C, GiveMonWithStorage(HEAPID_WORLD, ctx->fsys->savedata,
+                                              VarGet(ctx->fsys, 0x4002), arg0, ITEM_POKE_BALL, 0));
+        break;
     case SCRIPT_NEW_CMD_GIFT_EEVEE:
         // 0 = no room, 1 = party, 2 = PC.
         SetScriptVar(0x800C, GiveMonWithStorage(HEAPID_WORLD, ctx->fsys->savedata,

@@ -339,7 +339,7 @@ The opposing {STRVAR_1 1, 0, 0} unleashed\nenergy!
 {STRVAR_1 1, 0, 0} became\nconfused due to fatigue!
 The wild {STRVAR_1 1, 0, 0} became\nconfused due to fatigue!
 The opposing {STRVAR_1 1, 0, 0} became\nconfused due to fatigue!
-You picked up\n${STRVAR_1 54, 1, 0}!\r
+Game Corner Coins earned: {STRVAR_1 54, 1, 0}\r
 {STRVAR_1 1, 0, 0} is\nunaffected!
 The wild {STRVAR_1 1, 0, 0} is\nunaffected!
 The opposing {STRVAR_1 1, 0, 0} is\nunaffected!
@@ -1779,3 +1779,4 @@ The opposing {STRVAR_1 1, 0, 0} was cured\nof paralysis!
 The wild {STRVAR_1 1, 0, 0} got over its\ninfatuation.
 The opposing {STRVAR_1 1, 0, 0} got over\nits infatuation.
 This Pokémon is too strong\nfor you right now!
+With the Amulet Coin, you earned\n{STRVAR_1 54, 1, 0} Game Corner Coins!\r

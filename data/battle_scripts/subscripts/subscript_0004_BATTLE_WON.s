@@ -88,10 +88,14 @@ _147:
     WaitButtonABTime 60
 
 _checkPayday:
-    AddPayDayMoney
+    UpdateVarFromVar OPCODE_SET, BSCRIPT_VAR_MESSAGE, BSCRIPT_VAR_PAY_DAY_COUNT
     CompareVarToValue OPCODE_EQU, BSCRIPT_VAR_MESSAGE, 0, _162
-    // {0} picked up ${1}!
+    CompareVarToValue OPCODE_EQU, BSCRIPT_VAR_TEMP_DATA, 1, _amuletCoin
     PrintMessage 341, TAG_TRNAME_NUM, BATTLER_CATEGORY_PLAYER, BATTLER_CATEGORY_MSG_TEMP
+    GoTo _waitForCoins
+_amuletCoin:
+    PrintMessage 1781, TAG_TRNAME_NUM, BATTLER_CATEGORY_PLAYER, BATTLER_CATEGORY_MSG_TEMP
+_waitForCoins:
     Wait
     WaitButtonABTime 60
 

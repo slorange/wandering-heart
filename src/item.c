@@ -570,6 +570,16 @@ BOOL MoveIsHM(u16 moveId)
 #endif
 }
 
+// Only the normal Mart purchase path calls this. The Bag still sells at
+// half the original item value, including for homegrown berries.
+u32 Mart_GetPurchasePrice(u16 item, u32 param, u32 heapId)
+{
+    if (item == ITEM_LUM_BERRY || item == ITEM_SITRUS_BERRY) {
+        return 1000;
+    }
+    return GetItemData(item, param, heapId);
+}
+
 s32 LONG_CALL GetItemAttr_PreloadedItemData(ITEMDATA *itemData, u16 attrno)
 {
     switch (attrno) {

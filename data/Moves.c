@@ -187,7 +187,7 @@ const MoveSourceEntry sMoveSource[NUM_OF_MOVES + 1] = {
             .appeal = APPEAL_PITY_HEARTS,
             .contestType = CONTEST_SMART,
         },
-        .description = "Numerous coins are\\nhurled at the foe to\\ninflict damage.\\nMoney is earned\\nafter battle.",
+        .description = "Coins are hurled at\\nthe foe. The user\\nearns Game Corner\\nCoins after winning\\nthe battle.",
     },
 
     [MOVE_FIRE_PUNCH] = {
