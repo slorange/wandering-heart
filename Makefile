@@ -476,7 +476,7 @@ move_narc: $(NARC_FILES)
 	cp $(BATTLE_SUB_NARC) $(BATTLE_SUB_TARGET)
 
 	@echo "bag gfx:"
-	cp $(BAGGFX_NARC) $(BAGGFX_TARGET)
+	$(PYTHON) scripts/build/pack_bag_tabs.py $(BAGGFX_NARC) $(BAGGFX_TARGET)
 
 	@echo "item gfx:"
 	cp $(ITEMGFX_NARC) $(ITEMGFX_TARGET)

@@ -28,7 +28,6 @@ Implemented or suspected-fixed items that still need an in-game playtest before 
 
 ## Remaining Features
 - **Post-battle party heal timing** - Healing currently waits for the first overworld step to avoid battle-overlay crashes. Move recovery to the end of battle when returning to the field.
-- Add a shiny icon to Pokémon in PC.
 - **Pokéathlon prizes** - Update the prize exchange to stock the planned Pokéathlon rewards.
 - **Kanto rival encounters** - Choose three Silver battles from the following — Route 22, Nugget Bridge, Lavender Town, S.S. Aqua, and the existing Mt. Moon. Consider their proximity when choosing.
 - All methods to acquire gym leader phone numbers. Look into these one at a time, we like gym leaders being out in the world, but we don't need the phone numbers for rematch. We also don't like having them missing from their gyms, so even if they're out there we want them available in the gym.
