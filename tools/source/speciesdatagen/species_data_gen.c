@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "../../../include/species_data.h"
+#include "../../../include/constants/wandering_dex.h"
 
 enum {
     MON_MEMBER_PATH_LENGTH = 40,
@@ -11,7 +12,7 @@ enum {
     MON_MEMBER_SIZE = 44,
     POKEDEX_MEMBER_PATH_LENGTH = 48,
     POKEDEX_SORT_METRIC_MEMBER_COUNT = 11,
-    POKEDEX_HEIGHT_BODY_SPECIES_COUNT = 700,
+    POKEDEX_HEIGHT_BODY_SPECIES_COUNT = SPECIES_MEGA_START,
 };
 
 static void WriteLe16(uint8_t *dst, uint16_t value) {
@@ -192,6 +193,92 @@ static void WritePokedexMetricMember(const char *dir, int memberIndex) {
     fclose(file);
 }
 
+// a/2/1/4 stores species IDs, even when its National rows are compact.
+enum {
+    DEX_COUNT = SPECIES_ARCEUS + sizeof(sWanderingDexExtras) / sizeof(u16),
+    DEX_NATIONAL = 11, DEX_REGIONAL, DEX_NAME, DEX_HEAVY, DEX_LIGHT, DEX_TALL, DEX_SHORT,
+    DEX_LETTER = 18, DEX_TYPE = 62, DEX_BODY = 79, DEX_GROUP = 93,
+};
+
+static int CompareName(const void *a, const void *b) {
+    return strcmp(sSpeciesData[*(const u16 *)a].textData.name,
+                  sSpeciesData[*(const u16 *)b].textData.name);
+}
+
+static int CompareSize(const void *a, const void *b) {
+    const u16 x = *(const u16 *)a, y = *(const u16 *)b;
+    const SpeciesMetrics *left = &sSpeciesData[x].metricsData, *right = &sSpeciesData[y].metricsData;
+    int diff = (int)left->heightDecimetres - (int)right->heightDecimetres;
+    return diff ? diff : x - y;
+}
+
+static int CompareWeight(const void *a, const void *b) {
+    const u16 x = *(const u16 *)a, y = *(const u16 *)b;
+    int diff = (int)sSpeciesData[x].metricsData.weightHectograms - (int)sSpeciesData[y].metricsData.weightHectograms;
+    return diff ? diff : x - y;
+}
+
+static void WriteDexList(const char *dir, int member, const u16 *list, int count, int reverse) {
+    char path[POKEDEX_MEMBER_PATH_LENGTH];
+    uint8_t data[DEX_COUNT * 2];
+    snprintf(path, sizeof(path), "%s/%03d.bin", dir, member);
+    for (int i = 0; i < count; i++)
+        WriteLe16(data + 2 * i, list[reverse ? count - 1 - i : i]);
+    FILE *file = fopen(path, "wb");
+    if (!file || fwrite(data, 2, count, file) != (size_t)count || fclose(file)) {
+        perror(path);
+        exit(EXIT_FAILURE);
+    }
+}
+
+static void WriteNationalDex(const char *dir) {
+    u16 list[DEX_COUNT], matches[DEX_COUNT];
+    for (int i = 0; i < DEX_COUNT; i++) {
+        list[i] = i < SPECIES_ARCEUS ? i + 1 : sWanderingDexExtras[i - SPECIES_ARCEUS];
+        if (i && list[i] <= list[i - 1]) {
+            fprintf(stderr, "National Dex roster must be strictly increasing\n");
+            exit(EXIT_FAILURE);
+        }
+    }
+    WriteDexList(dir, DEX_NATIONAL, list, DEX_COUNT, 0);
+    // Keep the original Johto order and unused archive slots.
+    for (int member = DEX_LETTER; member < DEX_GROUP + 9; member++) {
+        if (member >= DEX_LETTER + 26 && member < DEX_TYPE)
+            continue;
+        int count = 0;
+        for (int i = 0; i < DEX_COUNT; i++) {
+            const SpeciesDataEntry *entry = &sSpeciesData[list[i]];
+            int letter = entry->textData.name[0] - 'A';
+            int match;
+            if (member < DEX_TYPE) {
+                match = letter == member - DEX_LETTER;
+            } else if (member < DEX_BODY) {
+                int type = member - DEX_TYPE;
+                if (type >= TYPE_MYSTERY)
+                    type++; // No Fairy button in the original search menu.
+                match = entry->speciesData.types[0] == type || entry->speciesData.types[1] == type;
+            } else if (member < DEX_GROUP) {
+                match = entry->metricsData.bodyType == member - DEX_BODY;
+            } else {
+                match = letter / 3 == member - DEX_GROUP;
+            }
+            if (match)
+                matches[count++] = list[i];
+        }
+        if (member < DEX_TYPE || member >= DEX_GROUP)
+            qsort(matches, count, sizeof(u16), CompareName);
+        WriteDexList(dir, member, matches, count, 0);
+    }
+    qsort(list, DEX_COUNT, sizeof(u16), CompareName);
+    WriteDexList(dir, DEX_NAME, list, DEX_COUNT, 0);
+    qsort(list, DEX_COUNT, sizeof(u16), CompareWeight);
+    WriteDexList(dir, DEX_HEAVY, list, DEX_COUNT, 1);
+    WriteDexList(dir, DEX_LIGHT, list, DEX_COUNT, 0);
+    qsort(list, DEX_COUNT, sizeof(u16), CompareSize);
+    WriteDexList(dir, DEX_TALL, list, DEX_COUNT, 1);
+    WriteDexList(dir, DEX_SHORT, list, DEX_COUNT, 0);
+}
+
 static void WritePokedexMetricMembers(const char *dir) {
     int i;
 
@@ -218,6 +305,7 @@ int main(int argc, char **argv) {
 
     if (argc == 3 && strcmp(argv[1], "--pokedex-sort") == 0) {
         WritePokedexMetricMembers(argv[2]);
+        WriteNationalDex(argv[2]);
         return EXIT_SUCCESS;
     }
 

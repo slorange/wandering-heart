@@ -140,7 +140,7 @@ static const u16 sJanineHintSpecies[] = {
 static const u16 sSabrinaHintSpecies[] = {
     SPECIES_ABRA, SPECIES_SLOWPOKE, SPECIES_DROWZEE, SPECIES_EXEGGCUTE,
     SPECIES_MR_MIME, SPECIES_JYNX, SPECIES_NATU, SPECIES_UNOWN,
-    SPECIES_WOBBUFFET, SPECIES_GIRAFARIG, SPECIES_RALTS, SPECIES_MEDITITE,
+    SPECIES_GIRAFARIG, SPECIES_RALTS, SPECIES_MEDITITE,
     SPECIES_SPOINK, SPECIES_LUNATONE, SPECIES_SOLROCK, SPECIES_BALTOY,
     SPECIES_CHIMECHO, SPECIES_WYNAUT, SPECIES_BELDUM, SPECIES_BRONZOR,
 };
@@ -160,7 +160,6 @@ static u16 GymHintResearchSource(u16 species)
     case SPECIES_CHATOT:
     case SPECIES_DUNSPARCE:
     case SPECIES_WYNAUT:
-    case SPECIES_TYROGUE:
     case SPECIES_TOGEPI:
     case SPECIES_RIOLU:
     case SPECIES_EEVEE:
@@ -215,7 +214,7 @@ static void FindGymHintForChoice(u16 choice, const u16 *speciesList, u16 count)
     }
     switch (species) {
     case SPECIES_SMEARGLE:
-    case SPECIES_WOBBUFFET:
+    case SPECIES_TYROGUE:
         SetScriptVar(0x800C, 10); // Goldenrod Game Corner.
         return;
     case SPECIES_PORYGON:

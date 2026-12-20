@@ -209,6 +209,8 @@ def verify_gym_hints(m):
     assert m.events == ['load', 'refresh', 'unload'] and not m.loaded
     assert request(13, 6) == {0x8000: 101, 0x8005: 138, 0x800C: 9}  # Omanyte
     assert request(16, 13) == {0x8005: 235, 0x800C: 10}  # Smeargle
+    assert request(20, 3) == {0x8005: 236, 0x800C: 10}  # Tyrogue
+    assert request(24, 16) == {0x8000: 8, 0x8005: 360, 0x800C: 8}  # Wynaut
     assert request(16, 7) == {0x8005: 137, 0x800C: 11}  # Porygon
     assert request(12, 8) == {0x8000: 8, 0x8005: 131, 0x800C: 8}  # Lapras
     assert m.events == ['load', 'unload']

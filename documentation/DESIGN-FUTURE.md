@@ -253,6 +253,14 @@ Ideas that do not have their own `Future-*` section yet.
 - **Viridian Trainer House** — revisit the daily practice battles, Battle Point rewards and Pokéwalker opponents. Consider how the facility could support repeat battles with local Trainers or Silver.
 - Other Misc notes in [SCRATCHPAD.txt](SCRATCHPAD.txt)
 
+## Location Discovery
+
+Track **Located** separately from **Seen** and **Caught**. A wild encounter records the location even if the player flees. A Gym Leader or a [living Trainer](#future-10-living-trainers--interactions) can give a lead before the player has seen the Pokémon. Seeing a Trainer use it in battle alone reveals nothing about where to find it.
+
+Mark known leads in the Pokédex and let players revisit them on the Area screen. Replace the static habitat data with locations from that save’s randomized ecology. Show the map, encounter method and relevant time, level or Badge requirements. For special sources, give directions to the reward or exchange instead of marking a wild habitat.
+
+Decide whether a lead covers one species or its family, and whether it reveals one spot or every matching location. Should the Pokédex distinguish tips from firsthand sightings, and should both count for Trainer requests? We also need to decide how much an unseen entry reveals and what to credit on older saves.
+
 ## HG-Engine updates since the fork
 
 Review upstream changes individually for improvements that fit Wandering Heart.

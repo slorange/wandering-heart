@@ -234,7 +234,7 @@ $(POKEDEXDATAGEN): $(wildcard tools/source/pokedexdatagen/*.c) data/PokedexSort.
 
 TOOLS += $(POKEDEXDATAGEN)
 
-$(SPECIESDATAGEN): $(wildcard tools/source/speciesdatagen/*.c) data/Species.c include/species_data.h include/config.h
+$(SPECIESDATAGEN): $(wildcard tools/source/speciesdatagen/*.c) include/constants/wandering_dex.h include/constants/species.h data/Species.c include/species_data.h include/config.h
 	cd tools/source/speciesdatagen ; $(MAKE)
 
 TOOLS += $(SPECIESDATAGEN)

@@ -59,6 +59,8 @@ Placement / text recon: `find_zone_event_member.py`, `find_msg_text.py` (see HAC
 
 **Ecology test generation:** Host core in `tools/source/ecologygen/ecology_generate.c`; ROM copy in `src/ecology_generate.c`. Run `python scripts/dev/run_ecology_generate.py --seed 0xDEADBEEF` → `build/ecology/ecology_assignment.tsv`. Rebuild host tool: `make -C tools/source/ecologygen`.
 
+**Filtered National Pokédex** — Run `python scripts/dev/verify_filtered_pokedex.py` after building `test.nds`. Requires ndspy and Unicorn. Checks the packed roster, search lists, counters, cursor restoration and displayed numbers.
+
 **Overlay 129 verify:** `python3 scripts/dev/verify_overlay129_field_addrs.py` after code changes that touch wild caps or berry hold.
 
 **Wild encounter overlay 2 verify (Wilds-6 / KB-12):** `python3 scripts/dev/verify_encount_overlay2.py` after **`make test.nds`** — **`SetEncountData_Ecology`** (bl stub @ **`7B64`**) and **`modify_species`** @ **`7B42`**. Optional disasm helpers: `_dump_setencount_data.py`, `_dump_add_pokemon_param.py` (overlay 2 recon).

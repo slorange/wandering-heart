@@ -9,7 +9,6 @@ Behavior inherited from HG-Engine.
 - **Fast text** — dialogue prints nearly instantly, regardless of the text-speed setting.
 - **60 FPS battles** — battles run at 60 frames per second. The overworld keeps the usual speed.
 - **PC boxes** — **30** boxes instead of 18.
-- **Repel prompt** — when a Repel runs out, the game offers another: Max Repel, then Super Repel, then Repel.
 - **Friendship evolutions** — need **160** friendship instead of 220.
 - **Vitamins** — raise EVs up to **252** in a stat instead of stopping at 100.
 - **No low-HP beep** — the critical-health warning sound is off.
@@ -117,7 +116,7 @@ All Pokémon Centers have the following:
 - **Goldenrod herb lady** — sells **Pomeg through Tamato** berries (lower EVs, raise friendship) instead of Revival Herb and stat powders.
 - **Game Corner** — Goldenrod and Celadon coin-exchange **TM** and **held-item** menus retargeted. Prize cost greatly reduced.
 - **TM05 Headbutt** — Roar TM has been replaced by Headbutt.
-- **Badge-gated shop items** — Regular shops unlock balls, repels, held items, Flash and Headbutt TM, and late-game gear by **badge count**.
+- **Badge-gated shop items** — Regular shops unlock balls, held items, Flash and Headbutt TM, and late-game gear by **badge count**.
 - **Town specialty marts** — evolution stones, trade evo held items, and type-resist berries at themed cities.
 - **Trade evolution QoL** — trade-evo **held items** (Metal Coat, Up-Grade, etc.) work when **used on the Pokémon** like stones; **Linking Cord** replaces trade for Kadabra, Machoke and similar lines.
 - **Early Stone Evolutions** — For Pokémon that evolve by level up, a matching typed stone can be used to evolve them a few levels early. Example Quilava & fire stone at lv30+

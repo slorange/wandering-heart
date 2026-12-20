@@ -63,8 +63,11 @@
     add r0, r6, r0
     //lsr r1, r1, #0x10 // delete for above
     mov r2, #3
-    bl 0x21E6A98
+    bl wandering_draw_number
     b 0x21E6B92
+
+.org 0x21E6B8E
+    bl wandering_draw_number
 
 .org 0x21E6BB0 // keep the pool in its original location
 
@@ -290,6 +293,9 @@ _return_21E86DE:
 
     ldr r0, [r5, r0] // instead of add r0, r5, r0
 
+
+.org 0x021EDDD4 // restore the cursor using the compact row
+    bl wandering_dex_rank
 
 .org 0x021EE854 // get the 1032 out
 
@@ -682,7 +688,7 @@ _21F88A8:
     ldrb r0, [r5, r0]
     ldr r1, [r5, r3] // old:  ldrh r1, [r4, r1]
     ldrh r1, [r1, r4] // new:  load current 878 entry into r1
-    bl 0x2074930 // r1 needs to be current entry in 878 list, r3 is maintained by this function too
+    bl wandering_dex_rank // preserve r3 for the table lookup below
     //ldr r1, =0x878 // optimized out by r3 inclusion
     sub r0, r0, #1
     ldr r2, [r5, r3] // new:  r2 is 878 p->878 table
@@ -773,32 +779,21 @@ _return_21F88FE:
 sub_21F891C:
     push {r3, lr}
     mov r2, r0
+    ldr r3, =0x102C
+    ldrh r0, [r2, r3]
     cmp r1, #0
-    bne _21F892A
-    ldr r0, =0x102C
-    ldrh r0, [r2, r0]
-    pop {r3, pc}
-
-// r2 = p->workspace
-// 1 isntruction to burn because of the nop for alignment
-_21F892A:
-    ldr r1, =0x102C
-    ldr r0, =0x1858
-    ldrh r1, [r2, r1]
-    ldrb r0, [r2, r0]
-    sub r1, r1, #1
-    lsl r1, r1, #2
-
-    // new:
+    beq @@done
+    cmp r0, #0
+    beq @@done
+    sub r0, #1
+    lsl r1, r0, #2
+    ldr r3, =0x1858
+    ldrb r0, [r2, r3]
     ldr r3, =0x878
-    ldr r2, [r2, r3] // load 878 table into r2 // working as expected
-
-    // old:
-    /*add r2, r2, r1
-    ldr r1, =0x878*/
-
+    ldr r2, [r2, r3]
     ldrh r1, [r2, r1]
-    bl 0x2074930
+    bl wandering_dex_rank
+@@done:
     pop {r3, pc}
 
 .pool
@@ -950,6 +945,65 @@ get_dex_num_patch:
     mov r0, r1
 @@_return:
     pop {pc}
+
+// Only list positions are compact. Save flags and archive lookups use species IDs.
+wandering_dex_rank:
+    push {r2-r4, lr}
+    cmp r0, #0
+    bne @@national
+    bl 0x02074930
+    pop {r2-r4, pc}
+@@national:
+    ldr r0, =493
+    cmp r1, r0
+    bhi @@extra
+    mov r0, r1
+    pop {r2-r4, pc}
+@@extra:
+    ldr r2, =wandering_dex_extras
+    ldr r4, =wandering_dex_end
+@@next:
+    ldrh r3, [r2]
+    add r0, #1
+    cmp r1, r3
+    beq @@found
+    add r2, #2
+    cmp r2, r4
+    blo @@next
+    mov r0, #1 // stale cursor on an excluded species
+@@found:
+    pop {r2-r4, pc}
+
+wandering_species_for_rank:
+    ldr r1, =494
+    cmp r0, r1
+    blo @@done
+    sub r0, r0, r1
+    lsl r0, r0, #1
+    ldr r1, =wandering_dex_extras
+    ldrh r0, [r1, r0]
+@@done:
+    bx lr
+
+wandering_draw_number:
+    push {r0-r2, lr}
+    mov r0, r1
+    bl wandering_species_for_rank
+    mov r1, r0
+    mov r0, #1
+    bl 0x02074930
+    mov r1, r0
+    ldr r0, [sp]
+    ldr r2, [sp, #8]
+    bl 0x021E6A98
+    pop {r0-r2, pc}
+
+.pool
+.align 4
+wandering_dex_extras:
+    .incbin "build/a214/011.bin", 493 * 2
+wandering_dex_end:
+.align 4
 
 .pool
 
@@ -1158,8 +1212,10 @@ Pokedex_CountDexOwned:
     mov r4, #1
 
 @@_loop:
+    mov r0, r4
+    bl wandering_species_for_rank
+    mov r1, r0
     mov r0, r6
-    mov r1, r4
     bl 0x02029FF8 // GetCaughtFlag
     cmp r0, #1
     bne @@_increment
@@ -1167,14 +1223,7 @@ Pokedex_CountDexOwned:
 
 @@_increment:
     add r4, #1
-    mov r7, #(493 + 1) / 2
-    lsl r7, #1
-    cmp r4, r7
-    blt @@_loop
-    add r7, #(544 - 493 - 1)
-    cmp r4, r7
-    blt @@_increment
-    ldr r7, =NUM_OF_MONS
+    ldr r7, =493 + (wandering_dex_end - wandering_dex_extras) / 2
     cmp r4, r7
     ble @@_loop
     mov r0, r5
@@ -1198,8 +1247,10 @@ GetSeenMonCount:
     mov r4, #1
 
 @@_loop:
+    mov r0, r4
+    bl wandering_species_for_rank
+    mov r1, r0
     mov r0, r6
-    mov r1, r4
     bl 0x0202A044 // GetSeenFlag
     cmp r0, #1
     bne @@_increment
@@ -1207,14 +1258,7 @@ GetSeenMonCount:
 
 @@_increment:
     add r4, #1
-    mov r7, #(493 + 1) / 2
-    lsl r7, #1
-    cmp r4, r7
-    blt @@_loop
-    add r7, #(544 - 493 - 1)
-    cmp r4, r7
-    blt @@_increment
-    ldr r7, =NUM_OF_MONS
+    ldr r7, =493 + (wandering_dex_end - wandering_dex_extras) / 2
     cmp r4, r7
     ble @@_loop
     mov r0, r5

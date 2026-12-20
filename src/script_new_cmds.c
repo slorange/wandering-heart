@@ -10,6 +10,7 @@
 #include "../include/constants/moves.h"
 #include "../include/constants/save_arrays.h"
 #include "../include/constants/species.h"
+#include "../include/constants/wandering_dex.h"
 #include "../include/ecology/ecology_script.h"
 #include "../include/encounter_overlay.h"
 #include "../include/field_pickups.h"
@@ -204,13 +205,7 @@ static const u8 sResearchTokenTiers[] = {
     5, 4, 5, 3, 5, 4, 5, 4, 4, 4,
 };
 
-static const u16 sResearchDexExtras[] = {
-    SPECIES_SYLVEON, SPECIES_KLEAVOR, SPECIES_WYRDEER, SPECIES_URSALUNA,
-    SPECIES_ANNIHILAPE, SPECIES_FARIGIRAF, SPECIES_DUDUNSPARCE,
-    SPECIES_LARVESTA, SPECIES_VOLCARONA,
-};
-
-#define RESEARCH_DEX_COUNT (SPECIES_ARCEUS + NELEMS(sResearchDexExtras))
+#define RESEARCH_DEX_COUNT (SPECIES_ARCEUS + NELEMS(sWanderingDexExtras))
 
 static BOOL DeliverResearchTokens(void *save, SCRIPT_STATE *state, u16 first, u16 end, u16 redeemed)
 {
@@ -251,8 +246,8 @@ static void CountResearch(void *save, u16 *plates, u16 *unown, u16 *caught)
         *plates += CheckScriptFlagPassSave(state, RESEARCH_FIRST_PLATE_FLAG + index) != 0;
     for (u16 species = SPECIES_BULBASAUR; species <= SPECIES_ARCEUS; species++)
         *caught += GetCaughtFlag(dex, species) != 0;
-    for (u16 index = 0; index < NELEMS(sResearchDexExtras); index++)
-        *caught += GetCaughtFlag(dex, sResearchDexExtras[index]) != 0;
+    for (u16 index = 0; index < NELEMS(sWanderingDexExtras); index++)
+        *caught += GetCaughtFlag(dex, sWanderingDexExtras[index]) != 0;
 }
 
 static u16 ResearchMissingLetter(struct Save_DexData *dex)
