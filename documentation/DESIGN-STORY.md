@@ -18,7 +18,7 @@
 
 **Status: IMPLEMENTED**
 
-During the opening cutscene with Mom, the player chooses one of **18 starting cities** across Johto and Kanto. The chosen city determines where the player lives and is the starting point for [wild Pokémon level caps](DESIGN-WILDS.md#wilds-1-starting-city-distance-based-wild-level-caps).
+During Professor Oak’s introduction, the player chooses one of **18 starting cities** across Johto and Kanto. The chosen city determines where the player lives and is the starting point for [wild Pokémon level caps](DESIGN-WILDS.md#wilds-1-starting-city-distance-based-wild-level-caps).
 
 ## How the home doors work
 
@@ -35,18 +35,16 @@ The designated buildings in all other cities keep their original entrances and i
 
 **Status: IMPLEMENTED**
 
-During the same Mom cutscene as [Story-1](DESIGN-STORY.md#story-1-starting-city-and-home), **three** type menus (grass / fire / water) with **four** species each — player receives **one Pokémon per type** (**3** total). Not the vanilla three-ball bedroom picker.
+After choosing a hometown, pick **one Grass, one Fire and one Water starter** from four choices per type. Review the hometown and all three partners together and change any choice before confirming.
 
 Long-term options (any non-legendary, curated pools, location-specific starters) remain in [Future-*](DESIGN-FUTURE.md).
 
 ## Intro flow
 
-After Professor Oak / name / gender, the player still wakes in the **bedroom** (vanilla map), walks downstairs, and Mom’s cutscene runs:
-
-1. **City picker** — [Story-1](DESIGN-STORY.md#story-1-starting-city-and-home).
-2. **Starter pick** — grass, then fire, then water menus (4 options each).
-3. **Mom grants** — bag, Pass, Pokédex, shoes, etc.
-4. **Exit** — walk out the front door to the chosen city ([Story-1 § How the home doors work](DESIGN-STORY.md#how-the-home-doors-work)).
+1. **Professor Oak** — choose gender and name, then select and confirm a hometown and three partners.
+2. **Bedroom** — wake up at home and walk downstairs.
+3. **Mom** — receive the three level 5 partners, bag, Pass, Pokédex, shoes and other supplies.
+4. **Exit** — walk out the front door to the chosen city ([Story-1 § How the home doors work](#how-the-home-doors-work)).
 
 ---
 

@@ -59,6 +59,8 @@ Placement / text recon: `find_zone_event_member.py`, `find_msg_text.py` (see HAC
 
 **Ecology test generation:** Host core in `tools/source/ecologygen/ecology_generate.c`; ROM copy in `src/ecology_generate.c`. Run `python scripts/dev/run_ecology_generate.py --seed 0xDEADBEEF` → `build/ecology/ecology_assignment.tsv`. Rebuild host tool: `make -C tools/source/ecologygen`.
 
+**Oak intro** — `scripts/build/install_oak_choices.py` installs the overlay 53 picker after the intro restore step. Run `python scripts/dev/verify_oak_choices.py` on the built ROM with ndspy and Unicorn.
+
 **Filtered National Pokédex** — Run `python scripts/dev/verify_filtered_pokedex.py` after building `test.nds`. Requires ndspy and Unicorn. Checks the packed roster, search lists, counters, cursor restoration and displayed numbers.
 
 **Overlay 129 verify:** `python3 scripts/dev/verify_overlay129_field_addrs.py` after code changes that touch wild caps or berry hold.

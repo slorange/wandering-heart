@@ -1572,37 +1572,13 @@ So **`0300.png` is not a “free” custom slot** — gfx **300** is **Venusaur*
 | Phone numbers | `register_gear_number` — Mom (0), Elm (1), Oak (2) |
 | Dev testing grants | `ITEM_RARE_CANDY` ×100 (silent `giveitem`) + `ITEM_HM01`–`ITEM_HM08` when `OPENWORLD_TESTING_GRANTS` is defined; Fly field use via [Field HM badge bypass](#field-hm-use-without-per-gym-badge-flags) |
 
-**Starting city / starter (v1 — [Story-1](DESIGN-STORY.md#story-1-starting-city-and-home), [Story-2](DESIGN-STORY.md#story-2-starter-pokémon-and-intro-flow)):**
+### Starter selection — Oak and Mom
 
-The intro offers an **18-city menu** and one starter per type (grass, fire, and water, with four choices each). See [Home = bidirectional door + interior swap](#home--bidirectional-door--interior-swap) for the door routing and existing-save behavior.
+[Story-1](DESIGN-STORY.md#story-1-starting-city-and-home) and [Story-2](DESIGN-STORY.md#story-2-starter-pokémon-and-intro-flow) use Oak’s overlay 53 and Mom’s field script. The build installs the picker at the state 103 farewell call after the legacy Oak patch or restore step. The original dispatch table and name confirmation stay intact. The picker uses sub BG0, restores its graphics before the farewell and keeps its working buffers in overlay 53’s BSS.
 
-| Step | When | What |
-|------|------|------|
-| 1 | Mom cutscene, before starter menu | **18-city** `ListLocalText` (menu index **0–17**) → `VAR_PLAYER_START_CITY` (**0x4031**) → `_set_home_dynamic_warp` |
-| 2 | Same cutscene | **Three** starter menus (grass / fire / water, 4 options each) → **3×** `give_mon` (not `choose_starter`) → `FLAG_GOT_STARTER` |
-| 3 | Same cutscene | Mom grants (bag, Pokédex, Pass, etc.) — **no post-cutscene teleport** |
-| 4 | Walk to front door **(3, 10)** on 1F | Dynamic exit warp → outdoor home door in chosen city |
+Oak stores the city index **0–17** in `VAR_PLAYER_START_CITY` (the Wilds-1 row) and packs three indices **0–3** into `VAR_PLAYER_STARTER` as `grass + 4 * fire + 16 * water`. Overlay 36 assigns the Trainer ID afterward. Mom’s script 845 sets the home warp, decodes the picks, leaves the grass index in the starter variable, grants the party and registers slot 0. The bedroom, vanilla three-ball picker and `src/starters.c` are separate from this flow.
 
-**Menu index = Wilds-1 table row** (direct lookup in `src/wild_level_caps.c`; no PoC remap).
-
-### Starter selection — **not** `choose_starter`
-
-Open-world intro **does not** use vanilla `choose_starter` (3-ball UI) or `src/starters.c`. Those are a **different, unused path** in this hack.
-
-| | **Open-world path (what we use)** | **Vanilla / legacy path (not used)** |
-|---|-----------------------------------|--------------------------------------|
-| Where | Mom scr_seq **845** script **0** (`scr_seq_t20_mom_script0.s`) | `choose_starter` script cmd → `CreateStarter_*` hooks |
-| UI | **3×** 4-row `ListLocalText` menus (grass, fire, water) | Three Poké Balls on a table |
-| Give Pokémon | **3×** `give_mon` (one per type menu) | Engine creates mon from `starters.c` trio |
-| Species count | **12** options across **3** menus (hardcoded in script) | **6** in `sStarterChoices[]` (Johto 0–2 + Kanto 3–5 only) |
-| `VAR_PLAYER_STARTER` | Grass menu index **0–3** after first pick | Was **0** or **3** (region base for which trio) |
-| Dex / phone register | `set_starter_choice` from **party slot 0** (grass pick) after all `give_mon` | Same cmd, but after ball pick |
-
-**Implications for dev:**
-
-- Adding a starter → edit **`scr_seq_t20_mom_script0.s`** (+ string in **`data/text/545.txt`**). Do **not** expect `starters.c` changes to affect Mom’s menu.
-- **`src/starters.c`** + **`hooks`** (`CreateStarter_SetStarterSpecies`, `CreateStarter_CreateMon`) still ship with the engine but are **dead code** unless some other scr_seq calls `choose_starter`. Grep shows **no** open-world scr_seq does — bedroom **846** is vanilla and must stay that way (verify script rejects `choose_starter` there).
-- Release design ([Story-2](DESIGN-STORY.md#story-2-starter-pokémon-and-intro-flow)): type-split text menus (grass / fire / water), not Johto/Kanto YES/NO + 3-ball UI.
+Keep `src/oak_intro.c`, bank 545 labels and the three grant branches in `scr_seq_t20_mom_script0.s` in sync. Run `python scripts/dev/verify_oak_choices.py` on the built ROM for button and touch paths and all 1,152 combinations.
 
 **Pokémon menu:** `FLAG_GOT_BAG` set during Mom cutscene (not bedroom).
 

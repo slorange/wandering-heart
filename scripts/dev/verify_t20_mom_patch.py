@@ -22,19 +22,12 @@ REGISTER_GEAR_OAK = bytes.fromhex("920002")
 HM_ITEM_IDS = tuple((420 + i).to_bytes(2, "little") for i in range(8))  # ITEM_HM01..08
 GIVEITEM_CMD = bytes.fromhex("7d00")  # scrcmd giveitem (silent)
 GIVE_MON = bytes.fromhex("8900")  # give_mon (cmd 137)
-SHOW_LIST = bytes.fromhex("4700")  # ShowList (cmd 71)
-ADD_LIST_OPTION = bytes.fromhex("4600")  # AddListOption (cmd 70)
-NPC_MSG_CITY = bytes.fromhex("2d0002")  # npc_msg 2 (city prompt)
-NPC_MSG_GRASS = bytes.fromhex("2d0015")  # npc_msg 21 (grass starter prompt)
-NPC_MSG_FIRE = bytes.fromhex("2d0022")  # npc_msg 34 (fire starter prompt)
-NPC_MSG_WATER = bytes.fromhex("2d0023")  # npc_msg 35 (water starter prompt)
 SETFLAG_HIDE_R36_SUDOWOODO = bytes.fromhex("1e00c201")  # setflag 450
-COPYVAR_START_CITY = bytes.fromhex("2a0031400c80")  # copyvar VAR_PLAYER_START_CITY, VAR_SPECIAL_RESULT
-SET_DYNAMIC_WARP = bytes.fromhex("f000")  # set_dynamic_warp (cmd 240)
-MIN_CITY_LIST_OPTIONS = 18
-MIN_STARTER_LIST_OPTIONS = 12  # 4 per type × 3 types
-MIN_STARTER_MENUS = 3
-MIN_GIVE_MON = 3
+CITY_COMPARE = bytes.fromhex("110031400100")
+STARTER_DECODE = bytes.fromhex("110030401000")
+CITY_MENU = bytes.fromhex("46000300fe000000")
+SET_DYNAMIC_WARP = bytes.fromhex("f000")
+MIN_GIVE_MON = 12
 
 
 def has_town_map_call(body: bytes) -> bool:
@@ -91,25 +84,10 @@ def main() -> None:
         raise SystemExit(
             f"script 0 missing give_mon (open-world starter pick; expect {MIN_GIVE_MON})"
         )
-    if NPC_MSG_CITY not in body:
-        raise SystemExit("script 0 missing npc_msg 2 (city prompt)")
-    if COPYVAR_START_CITY not in body:
-        raise SystemExit("script 0 missing copyvar VAR_PLAYER_START_CITY")
-    if SET_DYNAMIC_WARP not in body:
-        raise SystemExit("script 0 missing set_dynamic_warp after city pick")
-    if body.count(SHOW_LIST) < 1 + MIN_STARTER_MENUS:
-        raise SystemExit("script 0 missing ShowList (city + grass/fire/water starter menus)")
-    if body.count(ADD_LIST_OPTION) < MIN_CITY_LIST_OPTIONS + MIN_STARTER_LIST_OPTIONS:
-        raise SystemExit(
-            f"script 0 missing AddListOption entries "
-            f"(expect at least {MIN_CITY_LIST_OPTIONS + MIN_STARTER_LIST_OPTIONS})"
-        )
-    if NPC_MSG_GRASS not in body:
-        raise SystemExit("script 0 missing npc_msg 21 (grass starter prompt)")
-    if NPC_MSG_FIRE not in body:
-        raise SystemExit("script 0 missing npc_msg 34 (fire starter prompt)")
-    if NPC_MSG_WATER not in body:
-        raise SystemExit("script 0 missing npc_msg 35 (water starter prompt)")
+    if CITY_COMPARE not in body or SET_DYNAMIC_WARP not in body:
+        raise SystemExit("script 0 missing Oak hometown routing")
+    if STARTER_DECODE not in body or CITY_MENU in body:
+        raise SystemExit("Mom must use Oak's choices without asking again")
     if SETFLAG_HIDE_R36_SUDOWOODO not in body:
         raise SystemExit("script 0 missing setflag FLAG_HIDE_ROUTE_36_SUDOWOODO (450)")
     if config_flag("OPENWORLD_TESTING_GRANTS"):

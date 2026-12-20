@@ -38,41 +38,6 @@
 
 .equ MSG_MOM_GREET_M, 0
 .equ MSG_MOM_GREET_F, 1
-.equ MSG_CITY_PROMPT, 2
-.equ MSG_MENU_NEW_BARK, 3
-.equ MSG_MENU_VIOLET, 4
-.equ MSG_MENU_AZALEA, 5
-.equ MSG_MENU_GOLDENROD, 6
-.equ MSG_MENU_ECRUTEAK, 7
-.equ MSG_MENU_OLIVINE, 8
-.equ MSG_MENU_CIANWOOD, 9
-.equ MSG_MENU_MAHOGANY, 10
-.equ MSG_MENU_BLACKTHORN, 11
-.equ MSG_MENU_PALLET, 12
-.equ MSG_MENU_VIRIDIAN, 13
-.equ MSG_MENU_PEWTER, 14
-.equ MSG_MENU_CERULEAN, 15
-.equ MSG_MENU_SAFFRON, 16
-.equ MSG_MENU_LAVENDER, 17
-.equ MSG_MENU_CELADON, 18
-.equ MSG_MENU_VERMILION, 19
-.equ MSG_MENU_FUCHSIA, 20
-.equ MSG_GRASS_PROMPT, 21
-.equ MSG_LIST_HIGHLIGHT, 254
-.equ MSG_MENU_CHIKORITA, 22
-.equ MSG_MENU_CYNDAQUIL, 23
-.equ MSG_MENU_TOTODILE, 24
-.equ MSG_MENU_BULBASAUR, 25
-.equ MSG_MENU_CHARMANDER, 26
-.equ MSG_MENU_SQUIRTLE, 27
-.equ MSG_MENU_TREECKO, 28
-.equ MSG_MENU_TORCHIC, 29
-.equ MSG_MENU_MUDKIP, 30
-.equ MSG_MENU_TURTWIG, 31
-.equ MSG_MENU_CHIMCHAR, 32
-.equ MSG_MENU_PIPLUP, 33
-.equ MSG_FIRE_PROMPT, 34
-.equ MSG_WATER_PROMPT, 35
 .equ MSG_ECOLOGY_GENERATING, 69
 
 .equ SPECIES_CHIKORITA, 152
@@ -156,9 +121,32 @@
     apply_movement obj_player, _mv_player_down
     apply_movement OBJ_MOM, _mv_mom_spot
     wait_movement
-    call _openworld_pick_city
+    call _set_home_dynamic_warp
     goto_if_set FLAG_GOT_STARTER, _mom_begin
-    call _openworld_pick_starter
+    touchscreen_menu_hide
+    // Oak stored grass + 4 * fire + 16 * water. Leave the grass index in 0x4030.
+    setvar VAR_TEMP_x4006, 0
+    setvar VAR_TEMP_x4007, 0
+_decode_water:
+    compare VAR_PLAYER_STARTER, 16
+    goto_if_lt _decode_fire
+    subvar VAR_PLAYER_STARTER, 16
+    addvar VAR_TEMP_x4007, 1
+    goto _decode_water
+_decode_fire:
+    compare VAR_PLAYER_STARTER, 4
+    goto_if_lt _give_oak_choices
+    subvar VAR_PLAYER_STARTER, 4
+    addvar VAR_TEMP_x4006, 1
+    goto _decode_fire
+_give_oak_choices:
+    copyvar VAR_SPECIAL_RESULT, VAR_PLAYER_STARTER
+    call _give_grass
+    copyvar VAR_SPECIAL_RESULT, VAR_TEMP_x4006
+    call _give_fire
+    copyvar VAR_SPECIAL_RESULT, VAR_TEMP_x4007
+    call _give_water
+    call _starter_done
 _mom_begin:
     lockall
     callstd std_play_mom_music
@@ -295,35 +283,6 @@ _mv_mom_return:
     step WalkRightFast, 3
     step 0x0020, 1
     step_end
-
-_openworld_pick_city:
-    touchscreen_menu_hide
-    npc_msg MSG_CITY_PROMPT
-    ListLocalText 1, 1, 0, 0, VAR_SPECIAL_RESULT
-    AddListOption MSG_MENU_NEW_BARK, MSG_LIST_HIGHLIGHT, 0
-    AddListOption MSG_MENU_VIOLET, MSG_LIST_HIGHLIGHT, 1
-    AddListOption MSG_MENU_AZALEA, MSG_LIST_HIGHLIGHT, 2
-    AddListOption MSG_MENU_GOLDENROD, MSG_LIST_HIGHLIGHT, 3
-    AddListOption MSG_MENU_ECRUTEAK, MSG_LIST_HIGHLIGHT, 4
-    AddListOption MSG_MENU_OLIVINE, MSG_LIST_HIGHLIGHT, 5
-    AddListOption MSG_MENU_CIANWOOD, MSG_LIST_HIGHLIGHT, 6
-    AddListOption MSG_MENU_MAHOGANY, MSG_LIST_HIGHLIGHT, 7
-    AddListOption MSG_MENU_BLACKTHORN, MSG_LIST_HIGHLIGHT, 8
-    AddListOption MSG_MENU_PALLET, MSG_LIST_HIGHLIGHT, 9
-    AddListOption MSG_MENU_VIRIDIAN, MSG_LIST_HIGHLIGHT, 10
-    AddListOption MSG_MENU_PEWTER, MSG_LIST_HIGHLIGHT, 11
-    AddListOption MSG_MENU_CERULEAN, MSG_LIST_HIGHLIGHT, 12
-    AddListOption MSG_MENU_SAFFRON, MSG_LIST_HIGHLIGHT, 13
-    AddListOption MSG_MENU_LAVENDER, MSG_LIST_HIGHLIGHT, 14
-    AddListOption MSG_MENU_CELADON, MSG_LIST_HIGHLIGHT, 15
-    AddListOption MSG_MENU_VERMILION, MSG_LIST_HIGHLIGHT, 16
-    AddListOption MSG_MENU_FUCHSIA, MSG_LIST_HIGHLIGHT, 17
-    ShowList
-    closemsg
-    copyvar VAR_PLAYER_START_CITY, VAR_SPECIAL_RESULT
-    call _set_home_dynamic_warp
-    touchscreen_menu_show
-    return
 
 _set_home_dynamic_warp:
     // All cities wired except New Bark (0).
@@ -507,17 +466,7 @@ _dyn_new_bark:
     set_dynamic_warp VAR_TEMP_x4000, VAR_TEMP_x4001, VAR_TEMP_x4002, VAR_TEMP_x4003, VAR_TEMP_x4004
     return
 
-_pick_grass_starter:
-    touchscreen_menu_hide
-    npc_msg MSG_GRASS_PROMPT
-    ListLocalText 1, 1, 0, 0, VAR_SPECIAL_RESULT
-    AddListOption MSG_MENU_BULBASAUR, MSG_LIST_HIGHLIGHT, 0
-    AddListOption MSG_MENU_CHIKORITA, MSG_LIST_HIGHLIGHT, 1
-    AddListOption MSG_MENU_TREECKO, MSG_LIST_HIGHLIGHT, 2
-    AddListOption MSG_MENU_TURTWIG, MSG_LIST_HIGHLIGHT, 3
-    ShowList
-    closemsg
-    copyvar VAR_PLAYER_STARTER, VAR_SPECIAL_RESULT
+_give_grass:
     compare VAR_SPECIAL_RESULT, 0
     goto_if_eq _give_bulbasaur
     compare VAR_SPECIAL_RESULT, 1
@@ -527,16 +476,7 @@ _pick_grass_starter:
     give_mon SPECIES_TURTWIG, 5, 0, 0, 0, VAR_SPECIAL_RESULT
     return
 
-_pick_fire_starter:
-    touchscreen_menu_hide
-    npc_msg MSG_FIRE_PROMPT
-    ListLocalText 1, 1, 0, 0, VAR_SPECIAL_RESULT
-    AddListOption MSG_MENU_CHARMANDER, MSG_LIST_HIGHLIGHT, 0
-    AddListOption MSG_MENU_CYNDAQUIL, MSG_LIST_HIGHLIGHT, 1
-    AddListOption MSG_MENU_TORCHIC, MSG_LIST_HIGHLIGHT, 2
-    AddListOption MSG_MENU_CHIMCHAR, MSG_LIST_HIGHLIGHT, 3
-    ShowList
-    closemsg
+_give_fire:
     compare VAR_SPECIAL_RESULT, 0
     goto_if_eq _give_charmander
     compare VAR_SPECIAL_RESULT, 1
@@ -546,16 +486,7 @@ _pick_fire_starter:
     give_mon SPECIES_CHIMCHAR, 5, 0, 0, 0, VAR_SPECIAL_RESULT
     return
 
-_pick_water_starter:
-    touchscreen_menu_hide
-    npc_msg MSG_WATER_PROMPT
-    ListLocalText 1, 1, 0, 0, VAR_SPECIAL_RESULT
-    AddListOption MSG_MENU_SQUIRTLE, MSG_LIST_HIGHLIGHT, 0
-    AddListOption MSG_MENU_TOTODILE, MSG_LIST_HIGHLIGHT, 1
-    AddListOption MSG_MENU_MUDKIP, MSG_LIST_HIGHLIGHT, 2
-    AddListOption MSG_MENU_PIPLUP, MSG_LIST_HIGHLIGHT, 3
-    ShowList
-    closemsg
+_give_water:
     compare VAR_SPECIAL_RESULT, 0
     goto_if_eq _give_squirtle
     compare VAR_SPECIAL_RESULT, 1
@@ -593,16 +524,10 @@ _give_mudkip:
     give_mon SPECIES_MUDKIP, 5, 0, 0, 0, VAR_SPECIAL_RESULT
     return
 
-_openworld_pick_starter:
-    call _pick_grass_starter
-    call _pick_fire_starter
-    call _pick_water_starter
 _starter_done:
     setflag FLAG_GOT_STARTER
     get_partymon_species 0, VAR_TEMP_x4001
     set_starter_choice VAR_TEMP_x4001
-    play_fanfare SEQ_ME_POKEGET
-    wait_fanfare
     touchscreen_menu_show
     return
 

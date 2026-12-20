@@ -61,3 +61,20 @@ NO
 Touch
 {ALN_CENTER}Yes
 {ALN_CENTER}No
+Where do you call home?\nAnd who’s coming with you?
+Choose your hometown
+Johto
+Kanto
+Choose a Grass type
+Choose a Fire type
+Choose a Water type
+Your journey
+Back
+Let’s go!
+Home
+Grass
+Fire
+Water
+A: Choose    L/R: Region
+A: Choose
+Tap a row to change it.

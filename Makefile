@@ -139,7 +139,7 @@ OUTPUT = $(BUILD)/output.bin
 
 INCLUDE_SRCS := $(wildcard $(INCLUDE_SUBDIR)/*.h)
 
-C_SRCS := $(wildcard $(C_SUBDIR)/*.c)
+C_SRCS := $(filter-out $(C_SUBDIR)/oak_intro.c,$(wildcard $(C_SUBDIR)/*.c))
 ALL_C_SRCS += $(C_SRCS)
 C_OBJS := $(patsubst $(C_SUBDIR)/%.c,$(BUILD)/%.o,$(C_SRCS))
 
@@ -325,7 +325,14 @@ $(BASE)/arm9.bin: $(ROMNAME) $(NDSTOOL) $(VENV_ACTIVATE)
 
 all: $(OUTPUT) $(OVERLAY_OUTPUTS) $(WILD_LEVEL_CAPS_C) $(LEVEL_UP_EVO_TABLES_C) $(SYNTHETIC_EVO_EDGES_C) $(WILD_SPECIES_HELD_C) $(TOOLS) $(BASE)/arm9.bin
 
-$(BUILDROM): all move_narc $(TOOLS) $(ARMIPS) $(NDSTOOL) $(VENV_ACTIVATE)
+# The Oak UI runs inside overlay 53, before the field is loaded.
+$(BUILD)/oak_intro.bin: src/oak_intro.c src/oak_intro.ld rom.ld include/system.h include/window.h include/constants/species.h
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -ffreestanding -c $< -o $(BUILD)/oak_intro.o
+	$(LD) rom.ld -T src/oak_intro.ld $(BUILD)/oak_intro.o -o $(BUILD)/oak_intro.elf
+	$(OBJCOPY) -O binary $(BUILD)/oak_intro.elf $@
+
+$(BUILDROM): all $(BUILD)/oak_intro.bin move_narc $(TOOLS) $(ARMIPS) $(NDSTOOL) $(VENV_ACTIVATE)
 	$(PYTHON) scripts/build/make.py $(CFLAGS)
 	$(ARMIPS) armips/global.s $(ARMIPS_FLAGS)
 	$(PYTHON) -c "from tools.restore_overlay53_baseline import save_reference_snapshot; save_reference_snapshot()"
@@ -334,13 +341,14 @@ ifeq ($(OAK_INTRO_PATCH),1)
 else
 	$(PYTHON) tools/restore_overlay53_baseline.py
 endif
+	$(PYTHON) scripts/build/install_oak_choices.py
 	$(NARCHIVE) create $(FILESYS)/a/0/2/8 $(BUILD)/a028/ -nf
 	$(PYTHON) scripts/dev/apply_changed_maps.py
 	$(NDSTOOL) -c $(BUILDROM) -9 $(BASE)/arm9.bin -7 $(BASE)/arm7.bin -y9 $(BASE)/overarm9.bin -y7 $(BASE)/overarm7.bin -d $(FILESYS) -y $(BASE)/overlay -t $(BASE)/banner.bin -h $(BASE)/header.bin
 	@echo "Done.  See output $(BUILDROM)."
 
 # Wilds-6: run after editing data/ecology/ecology_families.tsv or ecology_locations.tsv (not part of every make).
-ecology-compat:
+ecology-compat: $(BUILD)/oak_intro.bin
 	$(PYTHON) scripts/build/gen_ecology_compatibility.py
 	$(PYTHON) scripts/dev/verify_ecology_compatibility.py
 	@# find and delete macOS and windows files
@@ -355,6 +363,7 @@ ifeq ($(OAK_INTRO_PATCH),1)
 else
 	$(PYTHON) tools/restore_overlay53_baseline.py
 endif
+	$(PYTHON) scripts/build/install_oak_choices.py
 	$(NARCHIVE) create $(FILESYS)/a/0/2/8 $(BUILD)/a028/ -nf
 	$(PYTHON) scripts/dev/apply_changed_maps.py
 	@echo "Making ROM..."
