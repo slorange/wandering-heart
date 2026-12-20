@@ -1,4 +1,5 @@
 #include "../include/battle.h"
+#include "heal_after_battle.h"
 #include "battle_box_picker.h"
 #include "overlay.h"
 #include "../include/constants/buttons.h"
@@ -383,4 +384,10 @@ void BattleBoxSpike_CopyPartyResult(struct Party *from, struct Party *to)
         BattleBoxSpike_ReleaseRoster();
     }
     BattleBoxSpike_NativePartyCopy(from, to);
+#ifdef HEAL_AFTER_BATTLE
+    // ARM9 020523E2 writes the final roster to the save party, including
+    // captures. Heal that destination before the field selects a follower.
+    // Keep this outside the loan branch so other encounter types heal too.
+    HealParty(to);
+#endif
 }

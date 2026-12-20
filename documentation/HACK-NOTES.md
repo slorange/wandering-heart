@@ -75,7 +75,7 @@ Symptom list: [TODO.md § Known bugs](TODO.md#known-bugs). Implementation detail
 
 ### KB-2 — Post-battle return to field crash
 
-**Status (Oct 2026):** **removed from [TODO.md](TODO.md#known-bugs)** — no longer repro on step-heal ([Heal after every battle](#heal-after-every-battle)). **Latent** if heal moves back into battle teardown.
+**Status:** The step-heal workaround avoided the old teardown crash. Its replacement runs during ARM9 result writeback and still needs desktop and phone playtesting. See [Heal after every battle](#heal-after-every-battle).
 
 **Was:** heal during `Battle_End` party sync → crash / party corruption; overlay-12 hook experiments made it worse ([Heal § failed attempts](#heal-after-every-battle)). **Bisect:** `HEAL_AFTER_BATTLE` off in `include/config.h`.
 
@@ -521,7 +521,7 @@ Surge Gym interior keeps the trash-can puzzle (no cut trees there).
 
 ## Heal after every battle
 
-**Status:** **workaround shipped** — full party heal on **every overworld step** (`PlayerStepEvent_RepelCounterDecrement`); user-tested stable on DeSmuME and phone emulator (Oct 2026). Not design-perfect; target is **post-battle** apply ([Future-14](DESIGN-FUTURE.md#future-14-other-potential-changes), [Battle-1](DESIGN-BATTLES.md#recovery)).
+**Status:** Recovery runs when the encounter writes the final party back to the save, before overworld restoration. The Repel step handler no longer heals. Test immediate rematches and follower selection on both desktop and phone.
 
 **Design:** [Battle-1](DESIGN-BATTLES.md#recovery) — full HP/PP/status restore after every battle (wild, trainer, flee; no special exclusions).
 
@@ -529,16 +529,16 @@ Surge Gym interior keeps the trash-can puzzle (no cut trees there).
 |------|--------|
 | Toggle | `HEAL_AFTER_BATTLE` in `include/config.h` (enabled by default; comment out to disable) |
 | Form / items hook | `Battle_End` @ overlay 12 **`0x0B90`** → `BattleEndRevertFormChange` only (no heal in battle overlay) |
-| Heal impl | `src/heal_after_battle.c` → **`build/linked.o`** (ARM9 extension, same link unit as `src/repel.c`); **`PokeParty_GetPokeCount`** + **`Party_GetMonByIndex`** + **`MON_DATA_SPECIES_EXISTS`**; HP as **`u16`**, status as **`u32`** because `SetMonData` reads four bytes for `MON_DATA_STATUS` |
-| Field apply | **`HealAfterBattle_HealPartyOnFieldStep(saveData)`** — pass **`saveData` from the step hook**, not `gFieldSysPtr->savedata` |
-| Logic | Nurse Joy–equivalent: max HP, clear status, `RestoreBoxMonPP` |
+| Writeback | ARM9 `0x0205239C` gets the save party at `0x020523AE` and passes it as the destination at `0x020523E2`. The existing single-call hook runs `BattleBoxSpike_CopyPartyResult` in `src/battle_box_spike.c`. |
+| Timing | Restore borrowed slots and apply pending catches first. Call native party copy `0x020748B8`, then `HealParty(to)` outside the Battle Box branch. The battle outcome and source party remain available for result processing. |
+| Recovery | ARM9 `0x02090C1C` is the same routine used by the partner encounter path at `0x0205081E`. It restores HP, clears status and replenishes PP. Paths that skip player party writeback do not invoke this hook. |
 
-**Step-heal limitations (why we still want end-of-battle):**
+**Historical step-heal limitations:**
 
 - Party stays injured on the field until the **first full step** — follower sprite/order can lag (e.g. lead fainted in battle) until party menu refresh.
 - **Turn-in-place** (no step) can enter another battle without heal.
 - **Back-to-back trainer chains** at one tile can run multiple fights with no step between.
-- A **pending heal flag** in ARM9 scratch (near wild-cap scratch @ **`0x021FF940`**) was tried; apply-on-step/menu was flaky — not shipped; step heal runs unconditionally each step when the toggle is on.
+- A pending heal flag in ARM9 scratch near `0x021FF940` proved unreliable. The current hook needs no pending state.
 
 **Oct 2026 — party corruption (“Bad Eggs”):** iterating **`party->members[i]`** or using **`party->count`** instead of **`Party_GetMonByIndex`** / **`PokeParty_GetPokeCount`** caused **`SetMonData`** on wrong memory — checksum failures, Bad Eggs in slots 1+, possible **`LDMIA with Empty Rlist`** on later battles. **Corrupted saves are not repaired by a fixed ROM**; test on a new save.
 
@@ -558,7 +558,7 @@ Surge Gym interior keeps the trash-can puzzle (no cut trees there).
 
 **If [KB-2](#kb-2--post-battle-return-to-field-crash) or heal regressions return:** bisect with `HEAL_AFTER_BATTLE` off in `config.h`. For **battle-start** crash after overlay experiments, re-extract overlay 12 from `rom.nds` (preferred) or restore 10 vanilla bytes @ `080011A2` through `080011AB`. Helper: `python scripts/local/check_overlay12_hook.py`. For **end-of-battle** heal, use a **verified** hook after vanilla party sync (decomp/xref) — not another guessed offset; consider vanilla **`heal_party`** scr cmd **282** or decomp heal helper instead of hand-rolled `SetMonData` loops.
 
-**Files:** `include/heal_after_battle.h`, `src/heal_after_battle.c`, call from `src/repel.c`. No overlay-12 heal hook in **`hooks`**.
+**Files:** `include/heal_after_battle.h`, `src/battle_box_spike.c`, `rom.ld` and the existing ARM9 party-copy entry in `hooks`. No overlay-12 heal hook.
 
 **`bytereplacement` (repo tool):** at pack time, **`scripts/build/make.py`** writes literal hex bytes into **`base/arm9.bin`** or **`base/overlay/overlay_NNNN.bin`** (see [DS code injection — bytereplacement](https://ds-pokemon-hacking.github.io/docs/generation-iv/guides/hgss-code_injection/#bytereplacement)). Used elsewhere in this fork for table sizes and hook stubs. **Not part of the shipped step-heal fix** — only needed if you experimentally patched overlay 12 / WIPE and need to undo bytes without a full **`make restore_build`**.
 

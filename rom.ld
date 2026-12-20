@@ -555,6 +555,7 @@ CopyBoxPokemonToPokemon = 0x02071780 | 1;
 CopyPokemonToPokemon = 0x0207188C | 1;
 BattleBoxSpike_NativeLaunch = 0x0203E3C4 | 1;
 BattleBoxSpike_NativePartyCopy = 0x020748B8 | 1;
+HealParty = 0x02090C1C | 1;
 BattleBoxSpike_NativeMenuInput = 0x0221C14C | 1;
 BattleBoxSpike_NativeActionPage = 0x0221C924 | 1;
 BattleBoxSpike_NativeBattleBgTransfer = 0x0201EEB4 | 1;

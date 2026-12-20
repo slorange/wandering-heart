@@ -4,8 +4,9 @@
 #include "config.h"
 #include "types.h"
 
-#ifdef HEAL_AFTER_BATTLE
-void LONG_CALL HealAfterBattle_HealPartyOnFieldStep(void *saveData);
-#endif // HEAL_AFTER_BATTLE
+struct Party;
 
-#endif // HEAL_AFTER_BATTLE_H
+// Native ARM9 recovery routine shared with the partner encounter path.
+void LONG_CALL HealParty(struct Party *party);
+
+#endif
