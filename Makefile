@@ -491,7 +491,7 @@ move_narc: $(NARC_FILES)
 	cp $(OTHERPOKE_NARC) $(OTHERPOKE_TARGET)
 
 	@echo "pokemon icons:"
-	cp $(ICONGFX_NARC) $(ICONGFX_TARGET)
+	$(PYTHON) scripts/build/pack_shiny_icons.py $(ICONGFX_NARC) $(ICONGFX_TARGET)
 
 	@echo "wild encounters:"
 	cp $(ENCOUNTER_NARC) $(ENCOUNTER_TARGET)

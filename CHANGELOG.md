@@ -102,6 +102,7 @@ All Pokémon Centers have the following:
 - **Full heal after every battle** — HP, PP, and status restored for the party (wild and trainer).
 - **Full-party EXP share** — every non-fainted party member receives the **full** EXP for each KO. Those same Pokémon also receive that KO’s **EVs**, including ones already at the level cap.
 - **Portable PC** — Tap **PC** or press **X** on the overworld Pokémon screen to open Pokémon Storage.
+- **Shiny icons** — Shiny Pokémon show their shiny colors in the party and PC.
 - **HM Moves** — can be replaced when a Pokémon learns a new move, without move deleter.
 - **HM Moves** — when requiring a field HM, any Pokémon in the PC that has the move can be used.
 - **Escape Rope and Repel** — Reusable Key item available from the start.

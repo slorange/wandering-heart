@@ -235,6 +235,10 @@ BattleWorkCATS_RES_PTRGet = 0x302C + 0x022378C1;
 BGCallback_CommandSelect = 0x2F6C4 + 0x022378C1;
 BattleWorkPfdGet = 0x3078 + 0x022378C1;
 PokeIconPalArcIndexGet = 0x02074490 | 1;
+Boxmon_GetIconNaix = 0x02074170 | 1;
+Boxmon_GetIconPalette = 0x02074444 | 1;
+Party_LoadSpriteResources = 0x0200D294 | 1;
+PC_LoadTypeResources = 0x021F3C08 | 1;
 PokeIconAnmCellArcIndexGet = 0x02074498 | 1;
 PokeIconAnmCellAnmArcIndexGet = 0x020744A4 | 1;
 

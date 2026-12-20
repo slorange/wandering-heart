@@ -5,6 +5,7 @@
 #include "constants/sndseq.h"
 #include "message.h"
 #include "pokemon.h"
+#include "shiny_icons.h"
 #include "sound.h"
 #include "sprite.h"
 #include "system.h"
@@ -29,8 +30,9 @@ enum {
     PICKER_CURSOR_EXTEND = 2,
     PICKER_CHAR_BASE = 4,
     PICKER_FOOTER = PICKER_HEIGHT * 8 - PICKER_BAR_HEIGHT,
-    ICON_PALETTE_FIRST = 8,
-    ICON_PALETTE_COUNT = 3,
+    // Keep UI bank 11 and save/restore all borrowed sub BG banks.
+    ICON_PALETTE_FIRST = 8 - SHINY_ICON_BANKS,
+    ICON_PALETTE_COUNT = 3 + SHINY_ICON_BANKS,
     PICKER_PALETTE_COUNT = ICON_PALETTE_COUNT + 1,
     PICKER_UI_PALETTE = ICON_PALETTE_FIRST + ICON_PALETTE_COUNT,
     ICON_PALETTE_COLORS = 16,
@@ -326,7 +328,9 @@ static void BattleBoxPicker_SetTheme(u8 wallpaper)
     u16 backdrop = wallColors[theme];
     u16 palettes[PICKER_PALETTE_COUNT * ICON_PALETTE_COLORS] = {0};
     ReadFromNarcMemberByIdPair(palettes, ARC_POKEICON, PokeIconPalArcIndexGet(), ICON_NCLR_DATA_OFFSET,
-        ICON_PALETTE_COUNT * ICON_PALETTE_COLORS * sizeof(u16));
+        3 * ICON_PALETTE_COLORS * sizeof(u16));
+    ReadFromNarcMemberByIdPair(palettes + 3 * ICON_PALETTE_COLORS, ARC_POKEICON,
+        SHINY_ICON_DIRECTORY, 0, SHINY_ICON_BYTES);
     u16 ui[ICON_PALETTE_COLORS] = {
         0, PICKER_RGB(6, 8, 12), PICKER_RGB(16, 18, 19), backdrop,
         PICKER_RGB(14, 19, 23), PICKER_RGB(15, 23, 30), PICKER_RGB(9, 18, 27), PICKER_RGB(6, 13, 22),
@@ -369,7 +373,14 @@ static void BattleBoxPicker_DrawIcon(int slot, struct BoxPokemon *mon)
     BOOL egg = GetBoxMonData(mon, MON_DATA_IS_EGG, NULL) || mon->checksum_fail;
     u32 form = egg ? 0 : GetBoxMonData(mon, MON_DATA_FORM, NULL);
     u32 member = PokeIconIndexGetByMonsNumber(species, egg, form);
-    u32 palette = GetMonIconPalette(species, form, egg);
+    struct ShinyIconEntry entry;
+    u32 palette;
+    if (ShinyIcon_Lookup(mon, member, &entry)) {
+        member = entry.member;
+        palette = 3 + entry.bank;
+    } else {
+        palette = GetMonIconPalette(species, form, egg);
+    }
     if (palette >= ICON_PALETTE_COUNT)
         return;
 

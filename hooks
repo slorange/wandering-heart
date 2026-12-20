@@ -4,6 +4,19 @@
 arm9 PortablePC_PrintPartyPrompt 0207DAC4 3
 arm9 PortablePC_HandlePartyInput 0207909C bl
 0014 DaycarePC_PrintBoxPrompt 021F68B8 bl
+
+# Party creation, party refresh, and PC bulk/single icon loads.
+arm9 ShinyIcon_PartyInit 0207EBC6 bl
+arm9 ShinyIcon_Member 0207EC1C bl
+arm9 ShinyIcon_Palette 0207EC64 bl
+arm9 ShinyIcon_Palette 0207EC9A bl
+arm9 ShinyIcon_Member 0207ED2E bl
+arm9 ShinyIcon_Palette 0207ED9A bl
+arm9 ShinyIcon_Palette 0207EDAE bl
+0014 ShinyIcon_PCInit 021F2BB0 bl
+0014 ShinyIcon_Member 021F2DCC bl
+0014 ShinyIcon_Palette 021F2E44 bl
+0014 ShinyIcon_Palette 021F2EB4 bl
 #ifdef ALLOW_SAVE_CHANGES
 0002 EVCamp_SelectPhoneCall 02251F60 bl
 arm9 EVCamp_ClearPhoneTrigger 02092D4C bl
