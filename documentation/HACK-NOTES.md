@@ -1165,7 +1165,7 @@ See [Future-7](DESIGN-FUTURE.md#future-7-trainer-party-improvements) for the tra
 
 **Fee:** $200. **Sprite:** hiker `SPRITE_MOUNT_2` (**333**).
 
-**Companion Pokémon:** use static NPC prop tags (**994–1050**), not follower sprite IDs. Lapras **1023** and Quagsire **1050** reuse species overworld gfx from `pokemonow.narc` with `OVERWORLD_SIZE_SMALL` in `overworld_table.c`. Follower tag **626** (Quagsire) **crashes map load** as a zone_event object.
+**Companion Pokémon.** Lapras **1023** and Quagsire **1050** use static NPC graphics tags. Vanilla Quagsire tag **626** crashed as a zone event and has no entry in the expanded graphics table. The current base-form tag is `MON_OVERWORLD_TAG_START + species` (**2695** for Quagsire), which resolves to the same file and callback parameters as **1050**. Route 29 rolls a base species from the Wandering Dex when each companion object is created and assigns the expanded tag before graphics initialization. Keep the player's special follower object independent.
 
 **Gotcha:** Route 31 msg indices are **16–19** in `378.txt` (append after vanilla line 17 / index 16).
 

@@ -18,7 +18,7 @@ Work that must ship before **initial release**. [DESIGN-FUTURE.md](DESIGN-FUTURE
 Implemented or suspected-fixed items that still need an in-game playtest before they can be removed.
 
 
-- **Living trainers — Route 29** — Enter from New Bark, Cherrygrove and the north gate. Check for six runners spread along the route. Watch head-on passes and turnarounds, block a narrow bend with the follower and step aside. Check for overlap or stalled groups. Talk to each runner and verify movement resumes after dialogue, Bag use and a wild battle. Leave and return to check for duplicates.
+- **Living trainers — Route 29** — Check six random Pokémon on entry, stable through dialogue, Bag use, battles and saving/reloading. Block a runner against terrain and watch them swap with their own Pokémon to retreat. Check that other pairs and the player still block movement. Re-enter for fresh rolls and check large sprites and turnarounds.
 
 - **KB-27 — field graphics** — Start from an in-game save. Alternate wild battles, Bag use, doors, Fly and Abra travel during a long session. Watch the player, follower and NPCs for split sprites or a black field. If it recurs, capture a DeSmuME state before restarting and note the map and last action.
 

@@ -1,4 +1,4 @@
-"""Append six Route 29 runners without renumbering the original events."""
+"""Append six Route 29 trainer pairs without renumbering the original events."""
 from pathlib import Path
 import struct
 import subprocess
@@ -21,6 +21,10 @@ RUNNERS = [
     (582, 400, 3, 346, 320),
 ]
 
+# Valid map-event placeholder until Route29Runner_Init rolls a species.
+MARILL = 1032
+DELTAS = ((0, -1), (0, 1), (-1, 0), (1, 0))
+
 
 def main(mode, directory):
     if mode == "scripts":
@@ -42,6 +46,16 @@ def main(mode, directory):
             # allow the full route. All six use the same local talk script.
             objects.append(struct.pack("<14Hi", 13 + index, sprite, 1, 0, 0, 10, facing,
                                        alternate, 0, 0, 0xffff, 0xffff, x, z, 0))
+        # Keep the six existing runner IDs. Partner IDs follow in the same order.
+        for index, (x, z, facing, _, _) in enumerate(RUNNERS):
+            dx, dz = DELTAS[facing]
+            x, z = x - dx, z - dz
+            partner_id = 13 + len(RUNNERS) + index
+            if partner_id in ids or (x, z) in occupied:
+                raise ValueError(f"Route 29 partner {index} conflicts with another event")
+            occupied.add((x, z))
+            objects.append(struct.pack("<14Hi", partner_id, MARILL, 1, 0, 0, 0,
+                                       facing, 0, 0, 0, 0xffff, 0xffff, x, z, 0))
         write_events(path, bgs, objects, warps, coords)
     else:
         raise ValueError(mode)

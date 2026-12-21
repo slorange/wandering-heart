@@ -1,5 +1,8 @@
 #include "pokemon.h"
 #include "constants/maps.h"
+#include "constants/pokemon.h"
+#include "constants/species.h"
+#include "constants/wandering_dex.h"
 #include "map_events_internal.h"
 
 void LONG_CALL Runner_SetFacing(LocalMapObject *obj, int direction);
@@ -25,8 +28,8 @@ static const u8 sRight[] = {EAST, WEST, NORTH, SOUTH};
 
 // Only use the native 16 bytes of saved movement data. The detour is a stack
 // of steps leading to AIM. Always recheck the next tile before committing.
-enum { AIM, WESTBOUND, WAIT_FRAMES, BLOCKED, COUNT, STEPS };
 enum { WIDTH = 7, CENTER = 24, MAX_STEPS = 8, FIRST_ID = 13, RUNNERS = 6 };
+enum { AIM, WESTBOUND, WAIT_FRAMES, BLOCKED, COUNT, STEPS, TRAINER_DONE = STEPS + MAX_STEPS };
 
 static BOOL IsRunner(const LocalMapObject *obj)
 {
@@ -50,6 +53,15 @@ static void PathTile(int distance, int *x, int *z)
 
 void Route29Runner_Init(LocalMapObject *obj)
 {
+    // Choose once on creation. The game preserves gfxId on a saved map object.
+    // Base forms already have entries in the field's expanded graphics table.
+    if (obj->unkC == MAP_R29 && obj->id >= FIRST_ID + RUNNERS
+        && obj->id < FIRST_ID + 2 * RUNNERS && obj->scriptId == 0) {
+        unsigned slot = (gf_rand() * (SPECIES_ARCEUS + NELEMS(sWanderingDexExtras))) >> 16;
+        unsigned species = slot < SPECIES_ARCEUS ? slot + 1 : sWanderingDexExtras[slot - SPECIES_ARCEUS];
+        obj->gfxId = MON_OVERWORLD_TAG_START + species;
+        return;
+    }
     if (!IsRunner(obj))
         return;
 
@@ -68,9 +80,16 @@ void Route29Runner_Init(LocalMapObject *obj)
     state[COUNT] = state[BLOCKED] = 0;
 }
 
+// Ignore only the object collision on our partner's tile. The paired step
+// moves it onto the trainer's tile, even when turning around in a dead end.
+static BOOL CanSwap(const LocalMapObject *mon, u32 collision, int x, int z)
+{
+    return collision == 4 && mon && mon->xCurr == x && mon->yCurr == z;
+}
+
 // Only search when blocked. Prefer passing on the right, then the left.
 // A different retry delay per object breaks ties between approaching runners.
-static BOOL FindPass(LocalMapObject *obj, int facing, int stride)
+static BOOL FindPass(LocalMapObject *obj, LocalMapObject *mon, int facing, int stride)
 {
     u8 *state = obj->unkD8;
     u8 queue[WIDTH * WIDTH], parent[WIDTH * WIDTH] = {0};
@@ -108,8 +127,9 @@ static BOOL FindPass(LocalMapObject *obj, int facing, int stride)
                 if (parent[next])
                     continue;
                 parent[next] = dir + 1;
-                if (Runner_CheckTile(obj, obj->xCurr + x - 3, obj->hCurr,
-                                     obj->yCurr + z - 3, dir))
+                int tx = obj->xCurr + x - 3, tz = obj->yCurr + z - 3;
+                u32 collision = Runner_CheckTile(obj, tx, obj->hCurr, tz, dir);
+                if (collision && !CanSwap(mon, collision, tx, tz))
                     continue;
                 if (goal[next]) {
                     state[AIM] = goal[next] - 1;
@@ -128,6 +148,20 @@ static BOOL FindPass(LocalMapObject *obj, int facing, int stride)
     return FALSE;
 }
 
+static LocalMapObject *Partner(LocalMapObject *obj)
+{
+    // Look up the live object each time. Field reloads can replace both objects.
+    LocalMapObject *mon = GetMapObjectByID((void *)obj->unkB4, obj->id + RUNNERS);
+    return mon && mon->unkC == MAP_R29 && mon->movement == 1 && mon->scriptId == 0 ? mon : NULL;
+}
+
+static void RunStep(LocalMapObject *obj, int dir)
+{
+    Runner_SetFacing(obj, dir);
+    Runner_StartMovement(obj, 16 + dir);
+    obj->flags |= MAPOBJECTFLAG_SINGLE_MOVEMENT;
+}
+
 void Route29Runner_Update(LocalMapObject *obj)
 {
     if (!IsRunner(obj))
@@ -135,7 +169,17 @@ void Route29Runner_Update(LocalMapObject *obj)
 
     u8 *state = obj->unkD8;
     if (obj->flags & MAPOBJECTFLAG_SINGLE_MOVEMENT) {
-        if (!Runner_TickMovement(obj))
+        // Tick both from the trainer's task, in order, so neither can start a
+        // frame early or take an extra step when the player begins talking.
+        LocalMapObject *mon = Partner(obj);
+        if (!state[TRAINER_DONE])
+            state[TRAINER_DONE] = Runner_TickMovement(obj);
+        if (mon && (mon->flags & MAPOBJECTFLAG_SINGLE_MOVEMENT)) {
+            if (!Runner_TickMovement(mon))
+                return;
+            mon->flags &= ~MAPOBJECTFLAG_SINGLE_MOVEMENT;
+        }
+        if (!state[TRAINER_DONE])
             return;
         obj->flags &= ~MAPOBJECTFLAG_SINGLE_MOVEMENT;
         state[WAIT_FRAMES] = 2;
@@ -162,9 +206,10 @@ void Route29Runner_Update(LocalMapObject *obj)
         dir = obj->xCurr == x ? (obj->yCurr > z ? NORTH : SOUTH)
                               : (obj->xCurr > x ? WEST : EAST);
     }
-    Runner_SetFacing(obj, dir);
+    LocalMapObject *mon = Partner(obj);
     u32 collision = Runner_CheckStep(obj, dir);
-    if (collision) {
+    if (collision && !CanSwap(mon, collision, obj->xCurr + sDX[dir], obj->yCurr + sDZ[dir])) {
+        Runner_SetFacing(obj, dir);
         state[WAIT_FRAMES] = 4 + obj->id - FIRST_ID;
         // Map sections outside the loaded area can fail terrain checks.
         // Wait for them to load instead of repeatedly searching empty space.
@@ -173,9 +218,9 @@ void Route29Runner_Update(LocalMapObject *obj)
         if (++state[BLOCKED] < 2)
             return;
         int stride = state[WESTBOUND] ? 1 : -1;
-        if (FindPass(obj, dir, stride)) {
+        if (FindPass(obj, mon, dir, stride)) {
             state[WAIT_FRAMES] = 0;
-        } else if (state[BLOCKED] >= 4 && FindPass(obj, dir, -stride)) {
+        } else if (state[BLOCKED] >= 4 && FindPass(obj, mon, dir, -stride)) {
             state[WESTBOUND] ^= 1;
         } else {
             return;
@@ -183,9 +228,19 @@ void Route29Runner_Update(LocalMapObject *obj)
         state[BLOCKED] = 0;
         return;
     }
+    // The only tile the companion may enter is the one being vacated by
+    // its own trainer. Other runners still see both members as obstacles.
+    if (mon) {
+        for (int follow = NORTH; follow <= EAST; follow++) {
+            if (mon->xCurr + sDX[follow] == obj->xCurr && mon->yCurr + sDZ[follow] == obj->yCurr) {
+                RunStep(mon, follow);
+                break;
+            }
+        }
+    }
     state[BLOCKED] = 0;
     if (state[COUNT])
         state[COUNT]--;
-    Runner_StartMovement(obj, 16 + dir);
-    obj->flags |= MAPOBJECTFLAG_SINGLE_MOVEMENT;
+    state[TRAINER_DONE] = 0;
+    RunStep(obj, dir);
 }
