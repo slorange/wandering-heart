@@ -21,8 +21,7 @@ Implemented or suspected-fixed items that still need an in-game playtest before 
 
 - **Post-battle party heal** — Let the lead faint, win and check the follower before moving. Rematch a Gym Leader without walking and check HP, status and PP. Test fleeing, catching, a Battle Box swap and a blackout. Repeat on desktop and phone and check for crashes or Bad Eggs.
 
-- **[Eight regional evolutions](DESIGN-DATA.md#later-generation-and-regional-evolutions)** - Win without leveling up after Farfetch’d lands three critical hits and confirm it evolves into Sirfetch’d. Switch or faint before the third hit to check that progress resets, then switch after the third to confirm it counts. Verify fleeing or losing clears progress. Check that Qwilfish learns only Barb Barrage at level 28, cannot learn Poison Jab from TM84 and evolves into Overqwil only if it knows Barb Barrage. Level up Sneasel holding a Razor Claw by day for Sneasler and at night for Weavile. Use Metal Coat on Meowth, Dusk Stone on Linoone and Corsola, Ice Stone on Mr. Mime. Confirm Persian and Quagsire remain available by level-up.
-- **Cycling Road — Toxic Plate** - Check the hint in southwestern Fuchsia. Confirm Charles names the challenge before battle without a Yes/No prompt and finishes the ditch joke before handing over the Plate. Beat Charles first on Route 18 and verify he reports 11 left. Check the count after reloading, with one left and after beating all 11 Route 17 Bikers. Also try Charles last by talking and by walking into his sight. Check a loss, a full Bag and retry, prior wins on an older save, and no duplicate Plate after reentry. Confirm other trainers still use their usual dialogue.
+- **[Eight regional evolutions](DESIGN-DATA.md#later-generation-and-regional-evolutions)** - Win without leveling up after Farfetch’d lands three critical hits and confirm it evolves into Sirfetch’d. Switch or faint before the third hit to check that progress resets, then switch after the third to confirm it counts. Verify fleeing or losing clears progress. Check that Qwilfish learns only Barb Barrage at level 28, cannot learn Poison Jab from TM84 and evolves into Overqwil only if it knows Barb Barrage. Level up Sneasel holding a Razor Claw by day for Sneasler and at night for Weavile. Use Dusk Stone on Linoone and Corsola, Ice Stone on Mr. Mime. Confirm Quagsire remains available by level-up.
 - **S.S. Aqua** - Confirm the captain mentions Plates without giving an item before or after Blue, including on a repeat trip. Sail both directions without doing either quest. Start hide-and-seek, leave, return, find the girl on B1F and receive one Ability Patch. Test a full Bag and retry, a previous crossing on an older save, and the sailor battle before and after the search. Check that the reunion never announces the wrong port and the reward cannot repeat.
 - **Silph Co.** - Test the elevator without Rotom and with Rotom leading, then check the appliance room and return trip.
 - **Pallet Town — after Red** - Verify no starter scene or Poké Balls appear and Mr. Pokémon offers the Orb directly. Try an older save awaiting a starter by visiting Oak’s lab first. Confirm rematching Red leaves quest progress intact and Oak still gives the Jade Orb when eligible.
@@ -34,6 +33,7 @@ Implemented or suspected-fixed items that still need an in-game playtest before 
 - **Pokéathlon prizes** - Update the prize exchange to stock the planned Pokéathlon rewards.
 - **Kanto rival encounters** - Choose three Silver battles from the following — Route 22, Nugget Bridge, Lavender Town, S.S. Aqua, and the existing Mt. Moon. Consider their proximity when choosing.
 - All methods to acquire gym leader phone numbers. Look into these one at a time, we like gym leaders being out in the world, but we don't need the phone numbers for rematch. We also don't like having them missing from their gyms, so even if they're out there we want them available in the gym.
+- Rival Dialog needs to be encounter-order neutral.
 
 ---
 
@@ -46,11 +46,9 @@ Implemented or suspected-fixed items that still need an in-game playtest before 
 ---
 
 ## Lategame and Postgame
-- Rival Victory Road, Indigo Plateau - The intro sets Silver's hide flags at these locations. Verify which triggers still run and update the dialogue.
 - Place the Sky Plate outside Mt. Silver. See [World-7 Plate research](DESIGN-WORLD.md#plate-research).
 - Steven (Gen 3 Champion) scenes, Latios etc. - https://chatgpt.com/c/6b06fca4-b518-83ea-bfc7-d409947410ea
-- **Battle Frontier prizes** - See [Items-1](DESIGN-ITEMS.md#bug-catching-contest-pokéathlon-and-battle-frontier).
-- **Separate Blackthorn and Battle Frontier shops** - Give each shop its own inventory so Blackthorn’s themed stock can change independently of the Battle Frontier.
+- **Battle Frontier prizes** - See [Items-1](DESIGN-ITEMS.md#bug-catching-contest-pokéathlon-and-battle-frontier). Separate Blackthorn and Battle Frontier shops. Give each shop its own inventory so Blackthorn’s themed stock can change independently of the Battle Frontier.
 - **Azure Flute reward and Arceus encounter** - Award the Azure Flute for registering all 17 Plates and connect the Ruins of Alph to the Arceus encounter at the Sinjoh Ruins. See [World-7 completion rewards](DESIGN-WORLD.md#planned-completion-rewards).
 - **Other Research Society completion rewards** - Decide and implement rewards for catching all 28 Unown forms and completing the 510-species Pokédex. See [World-7 completion rewards](DESIGN-WORLD.md#planned-completion-rewards).
 - **Tier 5 Research Society redemptions** - Enable token exchanges for the two Master Ball claims and six Mythical Pokémon opportunities. See [World-7 Tier 5 rewards](DESIGN-WORLD.md#planned-tier-5-rewards).

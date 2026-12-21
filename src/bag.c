@@ -499,6 +499,23 @@ static void PrepareBagForView(BAG_DATA *bag)
     if (doll)
         MoveBagStack(doll, bag->items, NELEMS(bag->items));
 
+    // Older Society bundles included White Apricorns. Convert after pocket
+    // migration so old Items stacks participate too. Retry overflow next open.
+    ITEM_SLOT *white = Pocket_GetItemSlotForRemove(bag->mail, NELEMS(bag->mail), ITEM_WHITE_APRICORN, 1);
+    if (white) {
+        ITEM_SLOT *grey = Pocket_GetItemSlotForRemove(bag->mail, NELEMS(bag->mail), ITEM_GREY_APRICORN, 1);
+        if (!grey) {
+            white->id = ITEM_GREY_APRICORN;
+        } else if (grey->quantity < BAG_SLOT_QUANTITY_MAX) {
+            u16 room = BAG_SLOT_QUANTITY_MAX - grey->quantity;
+            u16 moved = white->quantity < room ? white->quantity : room;
+            grey->quantity += moved;
+            white->quantity -= moved;
+            if (!white->quantity)
+                white->id = ITEM_NONE;
+        }
+    }
+
     for (u32 pocket = 0; pocket < NELEMS(sPocketOffsets); pocket++)
         SortBagSlots(Bag_GetPocketSlotN(bag, pocket, 0), sPocketCounts[pocket], pocket == POCKET_TMHMS);
 }

@@ -147,8 +147,8 @@ static BOOL AddBundle(BAG_DATA *bag, struct ResearchRewardReceipt *receipt, u16 
     if (bundle == BUNDLE_APRICORN) {
         u16 colors[] = {
             ITEM_RED_APRICORN, ITEM_YELLOW_APRICORN, ITEM_BLUE_APRICORN,
-            ITEM_GREEN_APRICORN, ITEM_PINK_APRICORN, ITEM_WHITE_APRICORN,
-            ITEM_BLACK_APRICORN, ITEM_PURPLE_APRICORN, ITEM_GREY_APRICORN,
+            ITEM_GREEN_APRICORN, ITEM_PINK_APRICORN, ITEM_BLACK_APRICORN,
+            ITEM_PURPLE_APRICORN, ITEM_GREY_APRICORN,
         };
         return AddUniqueItems(bag, receipt, colors, NELEMS(colors), 4, 5);
     }

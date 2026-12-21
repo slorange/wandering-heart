@@ -327,9 +327,15 @@ If **131** reads a **NULL / stale / garbage** global while **`view`** is valid, 
 
 ### KB-27 — Intermittent split field sprites and black field
 
-**Confirmed memory collision, visual cause unconfirmed.** The old scratch range at `0x021FF900–0x021FF94B` contains executable instructions when field overlay 1 or Bag overlay 15 is active. A write trace of the compiled encounter tests on the previous build hit 18 addresses in this interval. Loading another overlay could also replace cached state with instructions. A zero-filled range in the ARM9 file does not guarantee a free runtime address.
+**Black field confirmed on 2026-12-20.** In both DeSmuME 0.9.13 captures (`black.dst` and `black2.dst`), the ARM9 vector dot product at `0x020CCE14` had one overwritten instruction at `0x020CCE24`. The matching ROM contains `0xE0CE4293` (`smull r4, lr, r3, r2`). Both states contained `0xE3A0C301` (`mov ip, #0x04000000`). Field overlays 1 and 2 matched the ROM byte for byte.
 
-Moved the five live bindings to [resident scratch](#resident-scratch). The encounter test seeds the old range with packed overlay 1 instructions and checks that they survive. Recheck the original desktop symptom after multiple encounters, menu returns, doors and Fly. If it recurs, keep the matching ROM and a DeSmuME state captured while the field is visibly broken for comparison of field code, texture memory and display registers.
+The camera calls this routine at `0x020CC008`, `0x020CC01C` and `0x020CC030` to compute its view translation. Replaying those calls with the captured ARM9 code reproduced all three bad coordinates exactly in both states. All 3,944 vertices in the first capture and all 3,754 in the second fell outside the view. Restoring just the four bytes at `0x020CCE24` in each state's decompressed WRAM (`01 C3 A0 E3` → `93 42 CE E0`, little-endian) brought geometry back into view. The player confirmed both repaired copies restored the field in DeSmuME.
+
+**Next step.** Start from a healthy session with the matching ROM and set a write watchpoint on ARM9 `0x020CCE24–0x020CCE27` after boot. Capture the first unexpected write, including the PC, LR, registers and last field action. The bad word also occurs at the ARM9 entry point `0x02000800`, but the source of the write is unknown. If sprites split before blackout, capture a separate state then and check the same word. The link between the two symptoms remains unconfirmed.
+
+**Earlier scratch collision.** The old scratch range at `0x021FF900–0x021FF94B` contains executable instructions when field overlay 1 or Bag overlay 15 is active. A write trace of the compiled encounter tests on the previous build hit 18 addresses in this interval. Loading another overlay could also replace cached state with instructions. A zero-filled range in the ARM9 file does not guarantee a free runtime address.
+
+Moved the five live bindings to [resident scratch](#resident-scratch). The encounter test seeds the old range with packed overlay 1 instructions and checks that they survive. Both black-field captures were taken after this relocation.
 
 ## Why the Mom line was hard to find
 
