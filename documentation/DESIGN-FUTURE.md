@@ -155,50 +155,48 @@ Give opponents a collection larger than their committed roster and have the AI c
 
 # Future-10. Living trainers & interactions
 
-**Deferred.** [Battle-5](DESIGN-BATTLES.md#battle-5-generated-trainer--gym-parties) generates parties for the existing trainer encounters. Renewable TMs come from the sources in [Items-2](DESIGN-ITEMS.md#items-2-tms) and [Items-4](DESIGN-ITEMS.md#items-4-shops).
+Living trainers should make Johto and Kanto feel populated by people on journeys of their own.
 
 ## Living trainers
 
-Ordinary Pokémon trainers should not primarily exist as static NPCs permanently staring at a single tile waiting for the player.
+Populate **routes, cities and Pokémon Centers** with visiting trainers. Keep Gyms unchanged, including every existing Gym trainer. Choose activities that fit each map, so a trainer travelling along a route might be passing through town or looking for a trade at a Pokémon Center.
 
-Keep the 11 Bikers on Route 17 and Charles on Route 18 as permanent opponents for the [Cycling Road Biker Challenge](DESIGN-WORLD.md#plate-research). Their parties still use the Biker class’s Poison and Steel pool. Preserve each rider’s defeat record so earlier wins count.
+Review existing battle NPCs **one route at a time** as living trainers roll out. Expect to remove most ordinary fixed opponents. Check for quest, dialogue and progression dependencies before removing anyone. Preserve non-battle NPCs.
 
-Trainers are intended to create the illusion of a population travelling through Johto and Kanto on Pokémon journeys of their own.
-
-They can:
-
-- move around cities;
-- travel between locations;
-- appear on routes;
-- walk through grass;
-- have different levels of progression;
-- interact with the player in multiple ways;
-- appear to be battling each other.
-
-Each trainer has or represents a badge progression level. Trainer progression distributions may be influenced by location. The player should generally battle trainers whose progression is reasonably comparable to their own.
+- **Keep** the 11 Bikers on Route 17 and Charles on Route 18 as permanent opponents for the [Cycling Road Biker Challenge](DESIGN-WORLD.md#plate-research). Their parties still use the Biker class’s Poison and Steel pool. Preserve each rider’s defeat record so earlier wins count.
+- **Review individually** before deciding whether to keep the existing trainers on Route 25 and in Sprout Tower.
 
 ### Simulation requirements
 
-The game does NOT necessarily need to permanently simulate hundreds of individual NPCs throughout the entire world.
+Generate a population on entry and keep it for that map visit. Opening menus, returning from battle or talking again leaves the same trainers and offers in place. Leaving the map discards the population. Returning generates a fresh one. The first version needs no permanent trainer records or off-screen simulation.
 
-A technically simpler system may generate or populate trainers when maps load while maintaining the **illusion** of a persistent travelling trainer population.
+Generate each trainer’s identity (appearance, class, Badge count and Pokémon), activity and interaction separately. Location can influence Badge distribution and available activities. A cyclist could sell items, a fisher could propose a trade and a trainer searching the grass could offer a battle.
 
-The experiential goal matters more than literally simulating every trainer off-screen.
+### Activities
+
+- Run or cycle from one exit to another, avoiding grass where possible.
+- Search the grass, optionally alternating on a fixed or random timer between running around and battling a wild Pokémon. Line up the trainer, their Pokémon and the wild Pokémon in that order.
+- Stage a battle between two trainers with their Pokémon between them. Optionally rotate the Pokémon over time.
+- Fish or Surf on a Pokémon where suitable sprites are available.
+- Headbutt a tree, sometimes triggering a wild battle.
 
 ## Trainer interactions
 
-Living trainers are not exclusively battle dispensers.
+Trainers already in battle are busy. Other trainers can stop to talk and offer one of the following interactions.
 
-- A trainer may ask for a species location. If the player has encountered the requested Pokémon, they can provide a location from **generated ecology** ([Wilds-6](DESIGN-WILDS.md#wilds-6-per-save-wild-ecology-shuffle)). Rewards: items, money, encounter info, TMs, etc.
-- Trainers may tell the player where undiscovered species can be found (ecology data). Gym Leaders offer [Pokémon hints](DESIGN-BATTLES.md#pokémon-hints) after the first Gym clear and after rematch wins.
-- Some trainers request trades or buy/sell items (sink for duplicates; source for rare TMs / held gear).
-- Some trainers provide renewable access to otherwise rare TMs ([Items-2](DESIGN-ITEMS.md#items-2-tms)) — alternative to putting everything in static marts.
-- Information about nearby undefeated Gyms or scaled teams; additional lightweight interactions TBD.
+- **Battle.** Offer a battle when the trainer’s Badge count matches the player’s.
+- **Pokémon trade.** Roll the wanted and offered lists independently, initially trying 1–6 species per list. The player can exchange any one wanted Pokémon for any one offered Pokémon. The lists stay fixed for the visit.
+- **Buy or sell items.** A trainer may buy selected items from the player or sell selected stock. Use the midpoint between what a Mart charges and what it pays the player for that item, in either direction. For example, an item costing ₽2,000 with a ₽1,000 resale value changes hands for ₽1,500. Use actual shop prices, including purchase-only overrides. Rare TMs and held items are possible stock (see [Items-2](DESIGN-ITEMS.md#items-2-tms) and [Items-4](DESIGN-ITEMS.md#items-4-shops)).
+- **Local knowledge.** Describe a Pokémon they are looking for in grass, in trees, while fishing or while surfing. Use that save’s [generated ecology](DESIGN-WILDS.md#wilds-6-per-save-wild-ecology-shuffle).
+- **Conversation.** Talk about a Gym they are struggling with, a strategy that worked or a general travel tip.
 
-## Technical investigation
+Once [Location Discovery](#location-discovery) is available, trainers could request a location in exchange for a comparable lead or a small reward, or sell a lead for a modest fee. Watching a trainer fight a wild Pokémon could reveal that wild species’ location, as could hearing what the trainer is searching for here. Seeing a trainer’s own Pokémon alone gives no location credit.
 
-- map spawning; movement; persistence; generated identities; badge counts; generated collections; map transitions; save-state requirements;
-- ecology-linked location requests; reward economy; trade and item-exchange UI; TM distribution hooks.
+## First prototype
+
+Start on one route with one runner travelling between exits, avoiding grass where possible. Let the player stop them for a short conversation and watch them resume their journey. Verify that menus and battles preserve the visit and that leaving and returning generates a new population. Add one activity at a time before expanding to more maps.
+
+Open questions include population size by map, trade limits, stock quantities, Badge restrictions on items and how to handle a runner reaching an exit.
 
 ---
 
@@ -293,29 +291,3 @@ When making this change, bring Apricorn Tree havest rates back up to 3-5.
 Consider offering a boxed Pokémon picker wherever a service acts on one Pokémon. Candidates include move tutors, the Move Reminder and Move Deleter, nickname and appraisal services, grooming and friendship checks, photos and species requests, NPC trades, and the Route 5 EV training and reset services.
 
 Bag and held-item targeting would need to preserve the chosen item and return to the same flow. Union Room and Battle Frontier registration need a separate decision about whether boxed Pokémon can be picked under their team and eligibility rules.
-
----
-
-# Priority
-
-Working scores for what to build next. [Future-14](#future-14-other-potential-changes) groups several ideas and has no score.
-
-**Score** = Vision + Excitement + Uniqueness + Presence − 2 × Difficulty. Difficulty is counted twice because a hard item should have to clear a higher bar, and the other columns tend to rise and fall together. The Difficulty column itself still means “higher is harder.” Ties break toward the higher Vision score.
-
-| Column | What it measures |
-| ------ | ---------------- |
-| **Score** | Vision + Excitement + Uniqueness + Presence − 2×Difficulty. |
-| **Vision** | How much the road-trip identity needs this. A **5** means the hack is about it. |
-| **Excitement** | How much we want to work on it. |
-| **Difficulty** | Expected effort and risk. Higher is harder. Subtracted twice in the total. |
-| **Uniqueness** | How unlike other romhacks this is. A **1** is common hack craft. |
-| **Presence** | How often a player feels it on a normal run. A **1** is a single side track; a **5** shows up every session. |
-
-| Item | Score | Vision | Excitement | Difficulty | Uniqueness | Presence | Notes |
-| ---- | :---: | :----: | :--------: | :--------: | :--------: | :------: | ---------- |
-| [Future-8](#future-8-dynamic-battle-rosters) Dynamic rosters | 10 | 5 | 3 | 4 | 5 | 5 | Partially implemented |
-| [Future-10](#future-10-living-trainers--interactions) Living trainers | 9 | 5 | 4 | 4 | 4 | 4 | — |
-| [Future-7](#future-7-trainer-party-improvements) Trainer party improvements | 7 | 3 | 2 | 1 | 1 | 3 | Partially implemented |
-| [Future-13](#future-13-website) Website | 5 | 3 | 4 | 3 | 2 | 2 | — |
-| [Future-1](#future-1-pokémon-balance) Pokémon balance | 4 | 3 | 2 | 3 | 1 | 4 | — |
-| [Future-4](#future-4-map-editing--world-connectivity-wishlist) Map connectivity | 2 | 4 | 2 | 4 | 1 | 3 | — |

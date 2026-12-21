@@ -413,6 +413,12 @@ GF_RTC_GetTimeOfDayWildParamByHour = 0x0201485C | 1;
 
 /* map object funcs */
 GetMapObjectByID = 0x0205EE60 | 1;
+Runner_GetFieldSystem = 0x0205F52C | 1;
+Runner_SyncPosition = 0x0205E954 | 1;
+Runner_SetFacing = 0x0205F2BC | 1;
+Runner_CheckStep = 0x02060BB8 | 1;
+Runner_StartMovement = 0x0206217C | 1;
+Runner_TickMovement = 0x02062428 | 1;
 MapObject_GetMovement = 0x0205F264 | 1;
 MapObject_GetGfxID = 0x0205F25C | 1;
 MapObject_SetGfxID = 0x0205F258 | 1;

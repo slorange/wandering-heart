@@ -17,6 +17,9 @@ Work that must ship before **initial release**. [DESIGN-FUTURE.md](DESIGN-FUTURE
 
 Implemented or suspected-fixed items that still need an in-game playtest before they can be removed.
 
+
+- **Living trainers — Route 29 runner** — Enter from New Bark, Cherrygrove and the north gate. Follow the runner across the route and back. Block the path, talk mid-run and step aside. Check that the same runner resumes after dialogue, Bag use and a wild battle. Leave and return to check for a fresh visit with only one runner.
+
 - **KB-27 — field graphics** — Start from an in-game save. Alternate wild battles, Bag use, doors, Fly and Abra travel during a long session. Watch the player, follower and NPCs for split sprites or a black field. If it recurs, capture a DeSmuME state before restarting and note the map and last action.
 
 - **Post-battle party heal** — Let the lead faint, win and check the follower before moving. Rematch a Gym Leader without walking and check HP, status and PP. Test fleeing, catching, a Battle Box swap and a blackout. Repeat on desktop and phone and check for crashes or Bad Eggs.
