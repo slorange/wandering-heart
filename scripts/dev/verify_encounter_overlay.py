@@ -229,6 +229,14 @@ def verify_gym_hints(m):
 def main():
     rom=ndspy.rom.NintendoDSRom.fromFile(str(ROOT/'test.nds'))
     m=EncounterMachine(rom)
+    # Exercise the encounter worker with actual field instructions in the
+    # former scratch range. Cap caching used to overwrite this code.
+    field = rom.loadArm9Overlays([1])[1]
+    old = 0x021FF900
+    offset = old - field.ramAddress
+    instructions = bytes(field.data[offset:offset + 0x50])
+    assert len(instructions) == 0x50 and any(instructions)
+    m.uc.mem_write(old, instructions)
     assert m.entry[1]==SERVICE and m.entry[2]<=0x3C00
     assert m.payload==(ROOT/'build/output_encounter.bin').read_bytes()
     magic,*pointers=struct.unpack_from('<20I',m.payload)
@@ -256,11 +264,11 @@ def main():
     # Route 10's scripted Zapdos must survive a stale land-method byte.
     m.bank = m.banks[0]
     m.mons[MON] = {F['MON_DATA_SPECIES']: 145, F['MON_DATA_LEVEL']: 50}
-    m.uc.mem_write(0x021FF944, b'\x01')
+    m.uc.mem_write(m.symbols['gEcologyActiveMethod'], b'\x01')
     assert m.call('WildEncounterFinalize', MON, 145) == 145
     assert m.mons[MON][F['MON_DATA_SPECIES']] == 145
     assert m.mons[MON][F['MON_DATA_LEVEL']] == 50
-    m.uc.mem_write(0x021FF944, b'\x00')
+    m.uc.mem_write(m.symbols['gEcologyActiveMethod'], b'\x00')
     # Every supported method runs real ecology selection, stage/level, held
     # items and finalization against the packed field tables and compat blob.
     for method,rod in ((0,0),(1,0),(2,0),(2,1),(2,2),(3,0),(4,0)):
@@ -383,6 +391,7 @@ def main():
     m.fail_mon=True
     assert m.call('SetEncountData_Ecology',lead,0,0,0,0,3,SETUP)==0 and not m.loaded
     assert {'GetMonData','SetMonData','EcologyGenBuildSlotLayout','EcologySaveIsValid','UpdatePassiveForms'}<=m.checked
+    assert m.uc.mem_read(old, len(instructions)) == instructions, 'encounters overwrote field code'
     print(f'OK: packed overlay 152 ({len(m.payload)} bytes); typed imports; Gym hint routing; real level rolls and finalization for land/surf/three rods/rock smash/headbutt; seven-argument generation ABI, lead preservation, regular and contest Repel, random IV creation, lead suppression, personality effects, level bias and type bias, allocation failure, ownership and unload-before-return')
 
 

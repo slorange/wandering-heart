@@ -111,7 +111,7 @@ Symptom list: [TODO.md § Known bugs](TODO.md#known-bugs). Implementation detail
 
 **Status (Oct 2026):** **Re-test on Wilds-6** — grass/surf/fish/headbutt share **`SetEncountData_Ecology`** ([KB-12](#kb-12--wild-ecology-encounter-hooks-setencountdata)). Surf NARC tables were always vanilla; old bug was hook/scratch path, not `Encounters.c`.
 
-**If wrong species return:** separate from KB-12; check ecology assignment + `verify_encount_overlay2.py`. **Cap debug level 5 everywhere** = `encBank == NA` on bad `mapId` — see [debug toggles](#debug-toggles-turn-off-for-normal-play) and `sWildLevelCapDebug` @ **`0x021FF910`** ([runtime pipeline](#runtime-pipeline)).
+**If wrong species return:** separate from KB-12; check ecology assignment + `verify_encount_overlay2.py`. **Cap debug level 5 everywhere** = `encBank == NA` on bad `mapId` — see [debug toggles](#debug-toggles-turn-off-for-normal-play) and `sWildLevelCapDebug` @ **`0x023DFF70`** ([runtime pipeline](#runtime-pipeline)).
 
 ### KB-11 — Undefined instruction from overlay 129 → field **code** calls
 
@@ -324,6 +324,12 @@ If **131** reads a **NULL / stale / garbage** global while **`view`** is valid, 
 **Attempted fix:** `PartyMenu_PrintContextMenuItemText` in `src/party_menu.c` substitutes the new SELECT string from bank 300, entry 264, for the native STORE string in party-menu context 18. The compiled check exercised that substitution with constructed menu data, but the in-game label persisted. The runtime cause remains unconfirmed.
 
 ---
+
+### KB-27 — Intermittent split field sprites and black field
+
+**Confirmed memory collision, visual cause unconfirmed.** The old scratch range at `0x021FF900–0x021FF94B` contains executable instructions when field overlay 1 or Bag overlay 15 is active. A write trace of the compiled encounter tests on the previous build hit 18 addresses in this interval. Loading another overlay could also replace cached state with instructions. A zero-filled range in the ARM9 file does not guarantee a free runtime address.
+
+Moved the five live bindings to [resident scratch](#resident-scratch). The encounter test seeds the old range with packed overlay 1 instructions and checks that they survive. Recheck the original desktop symptom after multiple encounters, menu returns, doors and Fly. If it recurs, keep the matching ROM and a DeSmuME state captured while the field is visibly broken for comparison of field code, texture memory and display registers.
 
 ## Why the Mom line was hard to find
 
@@ -1982,7 +1988,7 @@ Every resident wrapper synchronously opens the service, calls a typed API-table 
 
 **Gym Leader hints:** Script commands **11–25** keep their existing IDs and variable protocol. The resident script dispatcher opens 152, invokes its typed Gym hint entry and closes only an instance it owns. Overlay 152 owns the candidate lists, research/fossil/Game Corner routing, encounter lookup, and badge hints. Wild-location requests can still refresh the persistent ecology state through the resident routine before searching. A failed worker load reports no hint. The relocation saves **1,328 B** in the link for 129, bringing its headroom before the fixed Dream Ball reservation to **4,938 B**. Overlay 152 grows from **6,198 B** to **7,352 B**. Run `python scripts/dev/verify_encounter_overlay.py` to exercise the compiled dispatcher and hint routes with native adapters.
 
-Persistent state stays outside 152: field-table address bindings and compatibility-view/session storage are in resident code/heap, cap/location debug state uses existing ARM9 scratch, and large encounter/evolution/held-item tables remain in 131. Mom's ecology world generation still runs in 131 and is unchanged. Safari Zone, roamers and scripted encounters retain their previous coverage; this relocation adds no new encounter methods. The native encounter hooks and seven-argument ABIs, RNG ordering and Pokémon algorithms are preserved.
+Persistent state stays outside 152: field-table address bindings and compatibility-view/session storage are in resident code/heap, cap/location debug state uses the resident tail, and large encounter/evolution/held-item tables remain in 131. Mom's ecology world generation still runs in 131 and is unchanged. Safari Zone, roamers and scripted encounters retain their previous coverage; this relocation adds no new encounter methods. The native encounter hooks and seven-argument ABIs, RNG ordering and Pokémon algorithms are preserved.
 
 `overlays.mk` gives 152 its own import build. `scripts/build/gen_overlay_imports.py` reads the actual resident and worker ELF symbol tables, emits only needed imports with proper function/object metadata, and excludes worker definitions. This preserves Thumb state for direct BL/compiler-helper calls and exact addresses for data such as `gEcologyCompatView`; plain numeric linker aliases or treating every text-section symbol as a function can corrupt these. Worker functions receive private `Encounter_` names through `include/encounter_overlay_aliases.h`, so `make.py` cannot resolve existing hooks to transient worker implementations. The generic C compile recipe defers `CFLAGS` expansion until target execution so the worker's pointer-table mode and private aliases apply. Normal automatic packing adds the new overlay-table entry and file.
 
@@ -2012,7 +2018,7 @@ Field capacity spans `0x023C8000`–`0x023D6000`; battle capacity spans `0x023C4
 | Large static tables (arrays, generated cap/evo data) | **`src/field/`** — link into field overlay rodata |
 | Runtime access from overlay 129 | **`u32 SomeTableFieldAddr`** in root `src/` + **`scripts/build/patch_level_up_evo_addrs.py`** patches the pointer into `build/output.bin` after link (symbols in field ELF, slot in overlay ELF) |
 | Small constants / hot path code | Root **`src/`** / **`asm/`** if budget allows |
-| Cross-battle scratch that must survive 129 reload | **ARM9 fixed RAM** — see `rom.ld` + [wild caps scratch table](#arm9-scratch-armipsasmwild_level_capss-romld) (`0x021FF900` region). Not the same as field pointers |
+| Cross-battle scratch | See the [resident scratch layout](#resident-scratch) in overlay 129. |
 
 **Working examples (data pointers only):** `LevelUpEvoTablesFieldAddr`, `SyntheticEvoEdgesFieldAddr`, `WildLevelCapsFieldAddr` in `src/wild_level_caps.c` → tables in `src/field/level_up_evo_tables.c`, `synthetic_evo_edges_data.c`, `wild_level_caps_data.c`. Wild berry hold: **`WildSpeciesHeldCommonFieldAddr`** / **`WildSpeciesHeldRareFieldAddr`** in `src/wild_berry_hold.c` → `src/field/wild_species_held_items.c`.
 
@@ -2109,7 +2115,7 @@ Runtime lookup: field-overlay `sWildLevelCaps` via patched `WildLevelCapsFieldAd
 
 | Stage | Where | What |
 |-------|--------|------|
-| Persist FieldSystem | `StoreFieldSysPtr` hook @ `0x0203E028` | Writes `gFieldSysPtr` → ARM9 scratch `sPersistFieldSysPtr` @ `0x021FF900` |
+| Persist FieldSystem | `StoreFieldSysPtr` hook @ `0x0203E028` | Writes `gFieldSysPtr` → resident scratch `sPersistFieldSysPtr` @ `0x023DFF60` |
 | Cache cap (field) | `WildEncSingle` / `WildWaterEncSingle` in `src/pokemon.c` | `CacheWildLevelCapFromFieldSystem(fsys)` while FieldSystem is valid |
 | Apply level (battle) | `modify_species_encounter_data` → **`WildEncounterFinalize`** (`src/wild_encounter_finalize.c`, overlay 129) | Ecology species (scratch method) → form → **`ApplyWildDistanceLevelCapToMon`** → ability → moveset; tail-calls vanilla stub `0x02247B4C` last |
 | Stage adjust | `include/encounter_species_stage.h` | `AdjustEncounterSpeciesForLevel` walks prevos (level-up + synthetic), then forward to the stage matching level (`data/synthetic_evolution_thresholds.tsv` → `sSyntheticEvoEdgesData` in field overlay). Overlay 129: patched `LevelUpEvoTablesFieldAddr` + `SyntheticEvoEdgesFieldAddr` |
@@ -2123,22 +2129,23 @@ Runtime lookup: field-overlay `sWildLevelCaps` via patched `WildLevelCapsFieldAd
 
 **Stage adjust:** `AdjustEncounterSpeciesForLevel(species, level, entropy, context, allowBabies)` resolves the family root, then selects forward stages. Plain level-up tables come from `data/Evolutions.c`; `data/synthetic_evolution_thresholds.tsv` classifies fixed, natural-item, trainer-item, and friendship edges. `data/encounter_babies.txt` supplies the ordinary-encounter exclusions. Wild callers carry the actual baby-roll flag through `RollWildLevel` and `ApplyWildEncounterLevelAndStage`, including Bug-Catching Contest generated entries. Trainer context is selected by class, so Leader and Elite Four/Champion rematches keep elite rates while ordinary rematches do not. Branch and probability entropy are derived separately per source species from one slot/encounter seed; a failed roll is not retried during the stage walk. See [Wilds-3](DESIGN-WILDS.md#wilds-3-encounter-stage-evolution--devolution) for curves, exceptions, and move-known levels. Existing gender corrections remain in `include/encounter_species_gender.h`.
 
-### ARM9 scratch (`armips/asm/wild_level_caps.s`, `rom.ld`)
+### Resident scratch
 
 | Symbol | Address | Size |
 |--------|---------|------|
-| `sPersistFieldSysPtr` | `0x021FF900` | 4 |
-| `sWildLevelCapDebug` | `0x021FF910` | 32 |
-| `sWildCapCache` | `0x021FF930` | 8 |
-| `sLevelUpEvoTablesRuntimePtr` | `0x021FF940` | 4 |
+| `sPersistFieldSysPtr` | `0x023DFF60` | 4 |
+| `sWildLevelCapDebug` | `0x023DFF70` | 32 |
+| `sWildCapCache` | `0x023DFF90` | 8 |
+| `gEcologyActiveMethod` | `0x023DFFA4` | 1 |
+| `gAbraTravelMapArgs` | `0x023DFFA8` | 4 |
 
-`0x021FF940` is zeroed in `armips/asm/wild_level_caps.s` but unused — overlay 129 uses patched pointers into **field overlay rodata**, not ARM9 scratch. (KB-2 work briefly considered a pending-heal byte in scratch after **`0x021FF940`**; step heal does not use it.)
+Overlay 129 loads once at startup. The packer zero-fills the reserved tail and `armips/asm/dream_ball.s` limits the graphics patch to the first 96 bytes there. Keep `rom.ld` and the Abra selector literal in `armips/asm/abra_map_text.s` aligned. Run `scripts/dev/verify_resident_layout.py` after edits.
 
 Stage tables live in **contiguous field overlay rodata** (`sLevelUpEvoTablesData`, `sSyntheticEvoEdgesData`). Do not pin them with a linker hole — that bloated the field overlay past `0x023D8000` and clobbered overlay 129.
 
 **Build-time patch:** `scripts/build/patch_level_up_evo_addrs.py` runs after `field_linked.o` + `linked.o` exist; patches overlay 129 **`LevelUpEvoTablesFieldAddr`**, **`SyntheticEvoEdgesFieldAddr`**, **`WildLevelCapsFieldAddr`**, and (when `IMPLEMENT_WILD_BERRY_HOLD`) **`WildSpeciesHeldCommonFieldAddr`** / **`WildSpeciesHeldRareFieldAddr`** in `build/output.bin` (also from `scripts/build/make.py`). Table source: **`src/field/wild_level_caps_data.c`** (generated). If **`WildLevelCapsFieldAddr`** is **0**, cap lookup fails closed to min level. If evo pointers are **0**, wild stage adjust is skipped (`ApplyWildSpeciesStageForLevel` guard in `src/wild_level_caps.c`).
 
-Scratch survives overlay 129 reload; do not reuse these addresses for other features without updating `rom.ld`.
+The scratch block survives field, menu and battle transitions while overlay 129 stays resident. Reloading 129 would clear it.
 
 **Overlay 129 size:** `build/output.bin` must fit between the Trainer AI prefix and Dream Ball reservation. See [Overlay 129 — engine code budget](#overlay-129--engine-code-budget) for the current addresses and field pointer patching.
 

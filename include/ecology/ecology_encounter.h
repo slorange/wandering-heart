@@ -3,7 +3,8 @@
 
 #include "../types.h"
 
-#define EcologyActiveMethodRef (*(volatile u8 *)0x021FF944)
+extern volatile u8 gEcologyActiveMethod;
+#define EcologyActiveMethodRef gEcologyActiveMethod
 
 static inline void EcologyScratchSetActiveMethod(u8 method)
 {

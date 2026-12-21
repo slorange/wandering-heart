@@ -273,8 +273,6 @@ The Route 2 aide directs new Trainers to the Pokémon Research Society at any Po
 
 The full plan distributes **17 Plates** across Johto and Kanto, including the Pixie Plate. The researcher registers Plates in the Bag and the player keeps them. Some locations are reserved for the postgame so the final reward requires becoming Champion.
 
-### Placed Plates
-
 - **Meadow** — Sprout Tower
 - **Insect** — Lapras’s former spot in Union Cave
 - **Pixie** — the Route 34 Trainer trio
@@ -290,10 +288,7 @@ The full plan distributes **17 Plates** across Johto and Kanto, including the Pi
 - **Spooky** — Mr. Fuji if lead mon has 220 friendship
 - **Mind** — Copycat quest
 - **Toxic** — Cycling Road Biker Challenge
-- **Flame** — Blaine on Cinnabar Island after earning the Volcano Badge. He returns to the Gym after handing over the Plate and remains available for Gym battles throughout.
-
-### Proposed Plate locations
-
+- **Flame** — Blaine on Cinnabar Island after earning the Volcano Badge
 - **Sky** — Outside Mt. Silver
 
 ### Held Item Buff

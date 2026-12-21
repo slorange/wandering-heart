@@ -17,6 +17,8 @@ Work that must ship before **initial release**. [DESIGN-FUTURE.md](DESIGN-FUTURE
 
 Implemented or suspected-fixed items that still need an in-game playtest before they can be removed.
 
+- **KB-27 — field graphics** — Start from an in-game save. Alternate wild battles, Bag use, doors, Fly and Abra travel during a long session. Watch the player, follower and NPCs for split sprites or a black field. If it recurs, capture a DeSmuME state before restarting and note the map and last action.
+
 - **Post-battle party heal** — Let the lead faint, win and check the follower before moving. Rematch a Gym Leader without walking and check HP, status and PP. Test fleeing, catching, a Battle Box swap and a blackout. Repeat on desktop and phone and check for crashes or Bad Eggs.
 
 - **[Eight regional evolutions](DESIGN-DATA.md#later-generation-and-regional-evolutions)** - Win without leveling up after Farfetch’d lands three critical hits and confirm it evolves into Sirfetch’d. Switch or faint before the third hit to check that progress resets, then switch after the third to confirm it counts. Verify fleeing or losing clears progress. Check that Qwilfish learns only Barb Barrage at level 28, cannot learn Poison Jab from TM84 and evolves into Overqwil only if it knows Barb Barrage. Level up Sneasel holding a Razor Claw by day for Sneasler and at night for Weavile. Use Metal Coat on Meowth, Dusk Stone on Linoone and Corsola, Ice Stone on Mr. Mime. Confirm Persian and Quagsire remain available by level-up.
@@ -45,7 +47,7 @@ Implemented or suspected-fixed items that still need an in-game playtest before 
 
 ## Lategame and Postgame
 - Rival Victory Road, Indigo Plateau - The intro sets Silver's hide flags at these locations. Verify which triggers still run and update the dialogue.
-- Place the final Plate, Sky, outside Mt. Silver. See [World-7 Plate research](DESIGN-WORLD.md#plate-research).
+- Place the Sky Plate outside Mt. Silver. See [World-7 Plate research](DESIGN-WORLD.md#plate-research).
 - Steven (Gen 3 Champion) scenes, Latios etc. - https://chatgpt.com/c/6b06fca4-b518-83ea-bfc7-d409947410ea
 - **Battle Frontier prizes** - See [Items-1](DESIGN-ITEMS.md#bug-catching-contest-pokéathlon-and-battle-frontier).
 - **Separate Blackthorn and Battle Frontier shops** - Give each shop its own inventory so Blackthorn’s themed stock can change independently of the Battle Frontier.

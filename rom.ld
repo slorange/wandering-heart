@@ -365,7 +365,6 @@ Sav2_Misc_get = 0x0202A954 | 1;
 CenterHub_SaveLocalGet = 0x0203B9C4 | 1;
 CenterHub_InitMapEvents = 0x0203B648 | 1;
 AbraTravel_OpenFlyMap = 0x0203EAB0 | 1;
-gAbraTravelMapArgs = 0x021FF948;
 FlyMap_InitArgs = 0x02092D8C | 1;
 FlyMap_LaunchApp = 0x0203EA5C | 1;
 AbraTravel_SetNative = 0x0203FD58 | 1;
@@ -657,11 +656,13 @@ Save_GetPCBoxModifiedFlags = 0x02027170 | 1;
 Save_CheckFrontierData = 0x020279EC | 1;
 //Save_InitDynamicRegion = 0x020274A8 | 1;
 sSaveDataPtr = 0x021D2228;
-sPersistFieldSysPtr = 0x021FF900;
-sWildLevelCapDebug = 0x021FF910;
-sWildCapCache = 0x021FF930;
-sLevelUpEvoTablesRuntimePtr = 0x021FF940;
-gEcologyActiveMethod = 0x021FF944;
+/* Reserved tail of resident overlay 129 after the Dream Ball patch.
+ * 021FF900 is executable code in field overlay 1 and Bag overlay 15. */
+sPersistFieldSysPtr = 0x023DFF60;
+sWildLevelCapDebug = 0x023DFF70;
+sWildCapCache = 0x023DFF90;
+gEcologyActiveMethod = 0x023DFFA4;
+gAbraTravelMapArgs = 0x023DFFA8;
 Sys_SetSleepDisableFlag = 0x0201A4BC | 1;
 FlashClobberChunkFooter = 0x02027DF8 | 1;
 FlashWriteChunk = 0x02028758 | 1;

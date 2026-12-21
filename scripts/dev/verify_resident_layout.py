@@ -73,6 +73,18 @@ def main():
             return super().hook(uc, addr, size, unused)
 
     m = BootMachine()
+    # The field code at 021FF900 is also occupied by other overlay owners.
+    # All cross-transition bindings must be disjoint and in the resident tail.
+    tail = DREAM_BALL + 0x60
+    for name, length in [('sPersistFieldSysPtr',4), ('sWildLevelCapDebug',32),
+                         ('sWildCapCache',8), ('gEcologyActiveMethod',1), ('gAbraTravelMapArgs',4)]:
+        addr = m.symbols[name]
+        assert tail <= addr and addr + length <= LIMIT, (name, hex(addr))
+        assert not any(data[addr-BASE:addr-BASE+length]), name
+        tail = addr + length
+    picker = rom.loadArm9Overlays([101])[101]
+    offset = 0x021FB300 - picker.ramAddress
+    assert struct.pack('<I', m.symbols['gAbraTravelMapArgs']) in picker.data[offset:offset+32]
     m.call(0x02110334)
     assert m.loaded and bytes(m.uc.mem_read(BASE,len(data))) == data
     assert m.call('CenterHub_GetOrigin',0x030F0000) == 5

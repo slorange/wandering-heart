@@ -3,6 +3,8 @@
 
 .open "base/overlay/overlay_0129.bin", 0x023D3000
 .orga 0xCF00
+// Keep the resident scratch block at 0x023DFF60 and above clear.
+.area 0x60, 0
 .definelabel DreamBallItemId, 576
 
 DreamBall_GetSpriteMember:
@@ -40,6 +42,7 @@ DreamBall_ReturnCaptureBallId:
 .align 4
 DreamBall_SpriteMembers:
     .word 369, 370, 371, 372
+.endarea
 .close
 
 .open "base/overlay/overlay_0012.bin", 0x022378C0

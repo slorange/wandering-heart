@@ -1,12 +1,8 @@
 .nds
 .thumb
 
-// Keep only the application identity in ARM9 scratch.
-.open "base/arm9.bin", 0x02000000
-.org 0x021FF948
-AbraTravelMapArgs:
-    .word 0
-.close
+// gAbraTravelMapArgs in rom.ld, in the resident overlay's zero-filled tail.
+.definelabel AbraTravelMapArgs, 0x023DFFA8
 
 // The selector runs inside the picker overlay's own load range.
 .open "base/overlay/overlay_0101.bin", 0x021E7740
