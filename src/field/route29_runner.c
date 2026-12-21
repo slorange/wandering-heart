@@ -2,28 +2,50 @@
 #include "constants/maps.h"
 #include "map_events_internal.h"
 
-FieldSystem *LONG_CALL Runner_GetFieldSystem(LocalMapObject *obj);
-void LONG_CALL Runner_SyncPosition(LocalMapObject *obj);
 void LONG_CALL Runner_SetFacing(LocalMapObject *obj, int direction);
 u32 LONG_CALL Runner_CheckStep(LocalMapObject *obj, int direction);
+u32 LONG_CALL Runner_CheckTile(LocalMapObject *obj, int x, int height, int z, int direction);
 void LONG_CALL Runner_StartMovement(LocalMapObject *obj, int command);
 BOOL LONG_CALL Runner_TickMovement(LocalMapObject *obj);
 
-// A two-way route avoids the one-way ledges. Coordinates are in the outdoor
-// matrix, from New Bark to Cherrygrove. Reverse at each end for another lap.
-static const struct { u16 x, z; } sPath[] = {
-    {665, 398}, {652, 398}, {652, 409}, {644, 409}, {644, 411},
-    {633, 411}, {633, 402}, {638, 402}, {638, 398}, {626, 398},
-    {618, 398}, {618, 394}, {612, 394}, {612, 391}, {604, 391},
-    {604, 400}, {594, 400}, {594, 402}, {584, 402}, {584, 400}, {582, 400},
+// Distance in tiles from New Bark at each turn. Both directions avoid ledges.
+static const struct { u16 x, z, distance; } sPath[] = {
+    {665,398,0}, {652,398,13}, {652,409,24}, {644,409,32}, {644,411,34},
+    {633,411,45}, {633,402,54}, {638,402,59}, {638,398,63}, {626,398,75},
+    {618,398,83}, {618,394,87}, {612,394,93}, {612,391,96}, {604,391,104},
+    {604,400,113}, {594,400,123}, {594,402,125}, {584,402,135}, {584,400,137},
+    {582,400,139},
 };
 
-enum { EAST_END = 0, NORTH_GATE = 9, WEST_END = NELEMS(sPath) - 1 };
-enum { TARGET, WESTBOUND, WAIT_FRAMES };
+#define WEST_END (sPath[NELEMS(sPath) - 1].distance)
+enum { NORTH, SOUTH, WEST, EAST };
+static const s8 sDX[] = {0, 0, -1, 1};
+static const s8 sDZ[] = {-1, 1, 0, 0};
+static const u8 sRight[] = {EAST, WEST, NORTH, SOUTH};
+
+// Only use the native 16 bytes of saved movement data. The detour is a stack
+// of steps leading to AIM. Always recheck the next tile before committing.
+enum { AIM, WESTBOUND, WAIT_FRAMES, BLOCKED, COUNT, STEPS };
+enum { WIDTH = 7, CENTER = 24, MAX_STEPS = 8, FIRST_ID = 13, RUNNERS = 6 };
 
 static BOOL IsRunner(const LocalMapObject *obj)
 {
-    return obj->unkC == MAP_R29 && obj->id == 13 && obj->scriptId == 10;
+    return obj->unkC == MAP_R29 && obj->id >= FIRST_ID
+        && obj->id < FIRST_ID + RUNNERS && obj->scriptId == 10;
+}
+
+static void PathTile(int distance, int *x, int *z)
+{
+    int i = 1;
+    while (distance > sPath[i].distance)
+        i++;
+    int left = sPath[i].distance - distance;
+    *x = sPath[i].x;
+    *z = sPath[i].z;
+    if (*x != sPath[i-1].x)
+        *x += *x < sPath[i-1].x ? left : -left;
+    else
+        *z += *z < sPath[i-1].z ? left : -left;
 }
 
 void Route29Runner_Init(LocalMapObject *obj)
@@ -31,23 +53,79 @@ void Route29Runner_Init(LocalMapObject *obj)
     if (!IsRunner(obj))
         return;
 
-    FieldSystem *field = Runner_GetFieldSystem(obj);
-    int x = field->location->x;
-    if (field->playerAvatar && field->playerAvatar->mapObject)
-        x = GetPlayerXCoord(field->playerAvatar);
-
-    int start = x < 608 ? WEST_END : x > 640 ? EAST_END : NORTH_GATE;
+    u8 *state = obj->unkD8;
     u16 roll = gf_rand();
-    obj->gfxId = (roll & 1) ? 318 : 319; // GSBOY3 / GSGIRL1
-    obj->xInit = obj->xCurr = sPath[start].x;
-    obj->yInit = obj->yCurr = sPath[start].z;
-    Runner_SyncPosition(obj);
+    if (obj->param[0] && (roll & 1))
+        obj->gfxId = obj->param[0];
+    for (unsigned i = 0; i < NELEMS(sPath); i++) {
+        if (sPath[i].x == obj->xCurr && sPath[i].z == obj->yCurr) {
+            state[AIM] = sPath[i].distance;
+            break;
+        }
+    }
+    state[WESTBOUND] = (obj->id - FIRST_ID) % 2 == 0;
+    state[WAIT_FRAMES] = 20 + (roll & 15);
+    state[COUNT] = state[BLOCKED] = 0;
+}
 
-    // Native per-object movement data survives menu and battle round trips.
-    obj->unkD8[TARGET] = start;
-    obj->unkD8[WESTBOUND] = start == EAST_END || (start == NORTH_GATE && (roll & 2));
-    obj->unkD8[WAIT_FRAMES] = 45;
-    Runner_SetFacing(obj, obj->unkD8[WESTBOUND] ? 2 : 3);
+// Only search when blocked. Prefer passing on the right, then the left.
+// A different retry delay per object breaks ties between approaching runners.
+static BOOL FindPass(LocalMapObject *obj, int facing, int stride)
+{
+    u8 *state = obj->unkD8;
+    u8 queue[WIDTH * WIDTH], parent[WIDTH * WIDTH] = {0};
+    int side = sRight[facing];
+    int order[] = {side, side ^ 1, facing, facing ^ 1};
+    int head = 0, tail = 1;
+    parent[CENTER] = 1;
+    queue[0] = CENTER;
+
+    // Look for up to four possible points on the path beyond the obstacle.
+    // When interrupted mid-detour, also allow the original rejoin tile.
+    u8 goal[WIDTH * WIDTH] = {0};
+    for (int i = state[COUNT] ? 0 : 1; i <= 4; i++) {
+        int pos = state[AIM] + i * stride;
+        if (pos < 0 || pos > WEST_END)
+            break;
+        int x, z;
+        PathTile(pos, &x, &z);
+        x += 3 - obj->xCurr;
+        z += 3 - obj->yCurr;
+        if ((unsigned)x < WIDTH && (unsigned)z < WIDTH)
+            goal[z * WIDTH + x] = pos + 1;
+    }
+
+    for (int depth = 1; head < tail && depth <= MAX_STEPS; depth++) {
+        int end = tail;
+        while (head < end) {
+            int cell = queue[head++];
+            for (int i = 0; i < 4; i++) {
+                int dir = order[i];
+                int x = cell % WIDTH + sDX[dir], z = cell / WIDTH + sDZ[dir];
+                if ((unsigned)x >= WIDTH || (unsigned)z >= WIDTH)
+                    continue;
+                int next = z * WIDTH + x;
+                if (parent[next])
+                    continue;
+                parent[next] = dir + 1;
+                if (Runner_CheckTile(obj, obj->xCurr + x - 3, obj->hCurr,
+                                     obj->yCurr + z - 3, dir))
+                    continue;
+                if (goal[next]) {
+                    state[AIM] = goal[next] - 1;
+                    state[COUNT] = 0;
+                    while (next != CENTER) {
+                        int step = parent[next] - 1;
+                        state[STEPS + state[COUNT]++] = step;
+                        next -= sDX[step] + WIDTH * sDZ[step];
+                    }
+                    return TRUE;
+                }
+                queue[tail++] = next;
+            }
+        }
+    }
+    return FALSE;
 }
 
 void Route29Runner_Update(LocalMapObject *obj)
@@ -67,25 +145,47 @@ void Route29Runner_Update(LocalMapObject *obj)
         return;
     }
 
-    int target = state[TARGET];
-    if (target > WEST_END)
+    if (state[AIM] > WEST_END || state[COUNT] > MAX_STEPS)
         return;
-    if (obj->xCurr == sPath[target].x && obj->yCurr == sPath[target].z) {
-        if (target == EAST_END || target == WEST_END)
-            state[WESTBOUND] = target == EAST_END;
-        target += state[WESTBOUND] ? 1 : -1;
-        state[TARGET] = target;
+    int dir;
+    if (state[COUNT]) {
+        dir = state[STEPS + state[COUNT] - 1];
+    } else {
+        int x, z;
+        PathTile(state[AIM], &x, &z);
+        if (obj->xCurr == x && obj->yCurr == z) {
+            if (state[AIM] == 0 || state[AIM] == WEST_END)
+                state[WESTBOUND] = state[AIM] == 0;
+            state[AIM] += state[WESTBOUND] ? 1 : -1;
+            PathTile(state[AIM], &x, &z);
+        }
+        dir = obj->xCurr == x ? (obj->yCurr > z ? NORTH : SOUTH)
+                              : (obj->xCurr > x ? WEST : EAST);
     }
-
-    int dir = obj->xCurr == sPath[target].x
-        ? (obj->yCurr > sPath[target].z ? 0 : 1)
-        : (obj->xCurr > sPath[target].x ? 2 : 3);
     Runner_SetFacing(obj, dir);
-    if (Runner_CheckStep(obj, dir)) {
-        state[WAIT_FRAMES] = 8;
+    u32 collision = Runner_CheckStep(obj, dir);
+    if (collision) {
+        state[WAIT_FRAMES] = 4 + obj->id - FIRST_ID;
+        // Map sections outside the loaded area can fail terrain checks.
+        // Wait for them to load instead of repeatedly searching empty space.
+        if (!(collision & 4) && !state[COUNT])
+            return;
+        if (++state[BLOCKED] < 2)
+            return;
+        int stride = state[WESTBOUND] ? 1 : -1;
+        if (FindPass(obj, dir, stride)) {
+            state[WAIT_FRAMES] = 0;
+        } else if (state[BLOCKED] >= 4 && FindPass(obj, dir, -stride)) {
+            state[WESTBOUND] ^= 1;
+        } else {
+            return;
+        }
+        state[BLOCKED] = 0;
         return;
     }
-    // Same single-step protocol as the stock wandering NPCs (020613F8).
+    state[BLOCKED] = 0;
+    if (state[COUNT])
+        state[COUNT]--;
     Runner_StartMovement(obj, 16 + dir);
     obj->flags |= MAPOBJECTFLAG_SINGLE_MOVEMENT;
 }

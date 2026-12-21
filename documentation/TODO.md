@@ -18,7 +18,7 @@ Work that must ship before **initial release**. [DESIGN-FUTURE.md](DESIGN-FUTURE
 Implemented or suspected-fixed items that still need an in-game playtest before they can be removed.
 
 
-- **Living trainers — Route 29 runner** — Enter from New Bark, Cherrygrove and the north gate. Follow the runner across the route and back. Block the path, talk mid-run and step aside. Check that the same runner resumes after dialogue, Bag use and a wild battle. Leave and return to check for a fresh visit with only one runner.
+- **Living trainers — Route 29** — Enter from New Bark, Cherrygrove and the north gate. Check for six runners spread along the route. Watch head-on passes and turnarounds, block a narrow bend with the follower and step aside. Check for overlap or stalled groups. Talk to each runner and verify movement resumes after dialogue, Bag use and a wild battle. Leave and return to check for duplicates.
 
 - **KB-27 — field graphics** — Start from an in-game save. Alternate wild battles, Bag use, doors, Fly and Abra travel during a long session. Watch the player, follower and NPCs for split sprites or a black field. If it recurs, capture a DeSmuME state before restarting and note the map and last action.
 
