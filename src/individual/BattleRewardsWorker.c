@@ -2,9 +2,11 @@
 #include "debug.h"
 #include "constants/ability.h"
 #include "constants/battle_message_constants.h"
+#include "constants/file.h"
 #include "constants/hold_item_effects.h"
 #include "constants/item.h"
 #include "constants/species.h"
+#include "bag.h"
 #include "battle.h"
 #include "battle_worker_overlays.h"
 #include "field_pickups.h"
@@ -385,26 +387,17 @@ static BOOL GenerateEndOfBattleItem(struct BattleSystem *bw, struct BattleStruct
     for (i = 0; i < Battle_GetClientPartySize(bw, 0); i++) {
         mon = Battle_GetClientPartyMon(bw, 0, i);
         species = GetMonData(mon, MON_DATA_SPECIES_OR_EGG, 0);
-        item = GetMonData(mon, MON_DATA_HELD_ITEM, 0);
+        item = ITEM_NONE;
         ability = GetMonData(mon, MON_DATA_ABILITY, 0);
-        if (ability == ABILITY_PICKUP
-            && species != SPECIES_NONE
-            && species != SPECIES_EGG
-            && item == ITEM_NONE
-            && (BattleRand(bw) % 10) == 0) {
+        if (species == SPECIES_NONE || species == SPECIES_EGG) {
+            continue;
+        }
+        if (ability == ABILITY_PICKUP && (BattleRand(bw) % 10) == 0) {
             lvl = GetMonData(mon, MON_DATA_LEVEL, 0);
             u32 seed = (u32)BattleRand(bw) << 16;
             seed |= BattleRand(bw);
             item = PickupAbility_Roll(lvl, seed);
-            SetMonData(mon, MON_DATA_HELD_ITEM, &item);
-            quantityPickedUp++;
-            partyIndex = i;
-            itemPickedUp = item;
-        }
-        if (ability == ABILITY_HONEY_GATHER
-            && species != SPECIES_NONE
-            && species != SPECIES_EGG
-            && item == ITEM_NONE) {
+        } else if (ability == ABILITY_HONEY_GATHER) {
             j = 0;
             k = 10;
             lvl = GetMonData(mon, MON_DATA_LEVEL, NULL);
@@ -417,11 +410,14 @@ static BOOL GenerateEndOfBattleItem(struct BattleSystem *bw, struct BattleStruct
 
             if ((BattleRand(bw) % 100) < sHoneyGatherChanceTable[j]) {
                 item = ITEM_HONEY;
-                SetMonData(mon, MON_DATA_HELD_ITEM, &item);
-                quantityPickedUp++;
-                partyIndex = i;
-                itemPickedUp = ITEM_HONEY;
             }
+        }
+
+        // Ability rewards are separate from held loot, which is restricted to wild battles.
+        if (item != ITEM_NONE && bw->bag != NULL && Bag_AddItem(bw->bag, item, 1, HEAPID_BATTLE_HEAP)) {
+            quantityPickedUp++;
+            partyIndex = i;
+            itemPickedUp = item;
         }
     }
 

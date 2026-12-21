@@ -28,6 +28,7 @@ The matrix below is the target for **where** each item category may appear. **Be
 <col style="width:14%">
 <col style="width:12%">
 <col style="width:11%">
+<col style="width:12%">
 <col style="width:9%">
 <col style="width:9%">
 <col style="width:11%">
@@ -35,29 +36,29 @@ The matrix below is the target for **where** each item category may appear. **Be
 <col style="width:11%">
 </colgroup>
 <thead>
-<tr><th>Item category</th><th><a href="#items-4-shops">Shops</a></th><th>Ground / Hidden</th><th>Bug Contest</th><th>Pokéathlon</th><th>Battle Frontier</th><th>Research Society rewards</th><th><a href="#items-2-tms">Game Corner</a></th></tr>
+<tr><th>Item category</th><th><a href="#items-4-shops">Shops</a></th><th>Ground / Hidden</th><th>Pickup ability</th><th>Bug Contest</th><th>Pokéathlon</th><th>Battle Frontier</th><th>Research Society rewards</th><th><a href="#items-2-tms">Game Corner</a></th></tr>
 </thead>
 <tbody>
-<tr><td><strong>Treasures</strong> (sellables)</td><td>—</td><td>✓</td><td>✓</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
-<tr><td><strong>Evolution stones / items</strong></td><td>Themed shops</td><td>✓</td><td>—</td><td>✓</td><td>—</td><td>✓</td><td>—</td></tr>
-<tr><td><strong>Rare Candies</strong></td><td>Dept. Store</td><td>✓</td><td>✓</td><td>✓</td><td>—</td><td>✓</td><td>—</td></tr>
-<tr><td><strong>Held items</strong></td><td>Badge-gated</td><td>✓</td><td>—</td><td>—</td><td>Only the best</td><td>—</td><td>✓</td></tr>
-<tr><td><strong>TMs</strong></td><td>Dept. Store / Gym</td><td>✓</td><td>—</td><td>—</td><td>Only the best</td><td>—</td><td>✓</td></tr>
-<tr><td><strong>PP Up / PP Max</strong></td><td>Dept. Store</td><td>✓</td><td>✓</td><td>✓</td><td>—</td><td>—</td><td>—</td></tr>
-<tr><td><strong>Vitamins</strong></td><td>Dept. Store</td><td>✓</td><td>—</td><td>✓</td><td>—</td><td>—</td><td>—</td></tr>
-<tr><td><strong>Bottle Caps</strong></td><td>—</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td></tr>
-<tr><td><strong>Mints</strong></td><td>—</td><td>✓</td><td>—</td><td>✓</td><td>✓</td><td>✓</td><td>—</td></tr>
-<tr><td><strong>Ability Capsules / Patches</strong></td><td>—</td><td>✓</td><td>✓</td><td>—</td><td>✓</td><td>✓</td><td>—</td></tr>
-<tr><td><strong>Shop and Apricorn Balls</strong></td><td>Shop balls</td><td>✓</td><td>—</td><td>—</td><td>—</td><td>✓</td><td>—</td></tr>
-<tr><td><strong>Master Balls</strong></td><td>—</td><td>—</td><td>—</td><td>—</td><td>✓</td><td>✓</td><td>—</td></tr>
-<tr><td><strong>Pokémon</strong></td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>✓</td><td>✓</td></tr>
-<tr><td><strong>Apricorns</strong></td><td>—</td><td>✓</td><td>—</td><td>✓</td><td>✓</td><td>✓</td><td>—</td></tr>
+<tr><td><strong>Treasures</strong> (sellables)</td><td>—</td><td>✓</td><td>✓</td><td>✓</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+<tr><td><strong>Evolution stones / items</strong></td><td>Themed shops</td><td>✓</td><td>✓</td><td>—</td><td>✓</td><td>—</td><td>✓</td><td>—</td></tr>
+<tr><td><strong>Rare Candies</strong></td><td>Dept. Store</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td><td>✓</td><td>—</td></tr>
+<tr><td><strong>Held items</strong></td><td>Badge-gated</td><td>✓</td><td>✓</td><td>—</td><td>—</td><td>Only the best</td><td>—</td><td>✓</td></tr>
+<tr><td><strong>TMs</strong></td><td>Dept. Store / Gym</td><td>✓</td><td>✓</td><td>—</td><td>—</td><td>Only the best</td><td>—</td><td>✓</td></tr>
+<tr><td><strong>PP Up / PP Max</strong></td><td>Dept. Store</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td><td>—</td><td>—</td></tr>
+<tr><td><strong>Vitamins</strong></td><td>Dept. Store</td><td>✓</td><td>✓</td><td>—</td><td>✓</td><td>—</td><td>—</td><td>—</td></tr>
+<tr><td><strong>Bottle Caps</strong></td><td>—</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td></tr>
+<tr><td><strong>Mints</strong></td><td>—</td><td>✓</td><td>✓</td><td>—</td><td>✓</td><td>✓</td><td>✓</td><td>—</td></tr>
+<tr><td><strong>Ability Capsules / Patches</strong></td><td>—</td><td>✓</td><td>✓</td><td>✓</td><td>—</td><td>✓</td><td>✓</td><td>—</td></tr>
+<tr><td><strong>Shop and Apricorn Balls</strong></td><td>Shop balls</td><td>✓</td><td>✓</td><td>—</td><td>—</td><td>—</td><td>✓</td><td>—</td></tr>
+<tr><td><strong>Master Balls</strong></td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>✓</td><td>✓</td><td>—</td></tr>
+<tr><td><strong>Pokémon</strong></td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>✓</td><td>✓</td></tr>
+<tr><td><strong>Apricorns</strong></td><td>—</td><td>✓</td><td>✓</td><td>—</td><td>✓</td><td>✓</td><td>✓</td><td>—</td></tr>
 </tbody>
 </table>
 
-Shops, Bug Catching Contest, Game Corner, Pokédex rewards, and randomized ground and hidden items are implemented. Pokéathlon and Battle Frontier are planned.
+Shops, Bug Catching Contest, Game Corner, Pokédex rewards, the Pickup ability, and randomized ground and hidden items are implemented. Pokéathlon and Battle Frontier are planned.
 
-Additional consideration is needed for Pickup ability.
+Pickup rewards depend on the Pokémon’s level. Berries and held items are available through level 39, and treasures, evolution items, balls, and Apricorns through level 79. TMs and Pokémon upgrades remain available at level 100.
 
 ## Ground and hidden items
 
