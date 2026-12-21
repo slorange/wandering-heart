@@ -7,6 +7,21 @@ extern int puts(const char *);
 #ifdef OPENWORLD_STORY_SKIP_AND_STARTING_ITEMS
 static void TestHomeDoorSwap(void)
 {
+    // A Hall of Fame return can leave the dynamic warp pointing at the bedroom.
+    // The door's original destination must be sufficient for all 18 hometowns.
+    static const int exits[][2] = {
+        {60,1}, {73,8}, {74,4}, {76,14}, {78,1}, {77,6}, {75,7}, {87,4}, {89,4},
+        {49,0}, {50,1}, {51,5}, {52,2}, {59,14}, {53,2}, {55,6}, {54,3}, {56,8}
+    };
+    for (unsigned city = 0; city < NELEMS(exits); city++) {
+        Location door = {60, 1, 0, 0, 1};
+        Home_ResolveTransition(city, 63, &door);
+        assert(door.mapId == exits[city][0] && door.warpId == exits[city][1]);
+        Location stairs = {64, 0, 0, 0, 0};
+        Home_ResolveTransition(city, 63, &stairs);
+        assert(stairs.mapId == 64 && stairs.warpId == 0);
+    }
+
     // Saffron uses Copycat's house, beside its Pokémon Center.
     Location next = {399, 0, 0, 0, 0};
     Home_ResolveTransition(13, 59, &next);

@@ -23,10 +23,9 @@ HM_ITEM_IDS = tuple((420 + i).to_bytes(2, "little") for i in range(8))  # ITEM_H
 GIVEITEM_CMD = bytes.fromhex("7d00")  # scrcmd giveitem (silent)
 GIVE_MON = bytes.fromhex("8900")  # give_mon (cmd 137)
 SETFLAG_HIDE_R36_SUDOWOODO = bytes.fromhex("1e00c201")  # setflag 450
-CITY_COMPARE = bytes.fromhex("110031400100")
 STARTER_DECODE = bytes.fromhex("110030401000")
 CITY_MENU = bytes.fromhex("46000300fe000000")
-SET_DYNAMIC_WARP = bytes.fromhex("f000")
+SET_DYNAMIC_WARP = bytes.fromhex("f00000400140024003400440")
 MIN_GIVE_MON = 12
 
 
@@ -84,8 +83,8 @@ def main() -> None:
         raise SystemExit(
             f"script 0 missing give_mon (open-world starter pick; expect {MIN_GIVE_MON})"
         )
-    if CITY_COMPARE not in body or SET_DYNAMIC_WARP not in body:
-        raise SystemExit("script 0 missing Oak hometown routing")
+    if SET_DYNAMIC_WARP in body:
+        raise SystemExit("Mom must leave the shared dynamic warp alone")
     if STARTER_DECODE not in body or CITY_MENU in body:
         raise SystemExit("Mom must use Oak's choices without asking again")
     if SETFLAG_HIDE_R36_SUDOWOODO not in body:

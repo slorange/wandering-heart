@@ -12,9 +12,6 @@ ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / "include/config.h"
 ZONE_DIR = ROOT / "build/a032"
 
-DYNAMIC_WARP_HEADER = 0xFFF
-DYNAMIC_WARP_ANCHOR = 0x100
-
 # (label, member, warp index, x, z, vanilla dest header)
 EXPECTED_DOORS: list[tuple[str, int, int, int, int, int]] = [
     ("Goldenrod", 73, 14, 376, 335, 205),
@@ -81,10 +78,10 @@ def main() -> None:
         raise SystemExit(f"interior 060 must keep 2 warps, got {len(warps)}")
 
     exit_wx, exit_wz, exit_hdr, exit_anc, _, _ = warps[0]
-    if (exit_wx, exit_wz, exit_hdr, exit_anc) != (3, 10, DYNAMIC_WARP_HEADER, DYNAMIC_WARP_ANCHOR):
+    if (exit_wx, exit_wz, exit_hdr, exit_anc) != (3, 10, 60, 1):
         raise SystemExit(
             f"interior exit warp 0 wrong: {(exit_wx, exit_wz, exit_hdr, exit_anc)} "
-            f"(expected dynamic header/anchor)"
+            f"(expected New Bark home door 60/1)"
         )
 
     stair_wx, stair_wz, stair_hdr, stair_anc, _, _ = warps[1]
@@ -93,7 +90,7 @@ def main() -> None:
 
     print(
         f"ok: {len(EXPECTED_DOORS)} outdoor home doors vanilla; "
-        "interior exit dynamic; stairs intact"
+        "interior exit uses stable New Bark anchor; stairs intact"
     )
 
 

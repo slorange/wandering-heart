@@ -79,7 +79,7 @@ void CenterHub_ResolveTransition(u8 record[3], int sourceMap, Location *destinat
 #define MOM_HOUSE_MAP 63
 #define HOUSE_ENTRY_WARP 0
 
-// Indexed by START_CITY_* in the Mom script. Each outdoor door enters at warp 0.
+// Indexed by Oak's saved hometown choice. Each outdoor door enters at warp 0.
 static const struct {
     u16 exterior;
     u16 exteriorWarp;
@@ -110,7 +110,13 @@ void Home_ResolveTransition(unsigned startCity, int sourceMap, Location *destina
     if (startCity == 0 || startCity >= NELEMS(sHomeDoors))
         return;
 
-    if (sourceMap == sHomeDoors[startCity].exterior
+    // Keep the vanilla front-door pair as a stable marker. Hall of Fame
+    // and elevators can overwrite dynamicWarp long after the intro.
+    if (sourceMap == MOM_HOUSE_MAP && destination->mapId == NEW_BARK_MAP
+        && destination->warpId == NEW_BARK_HOME_WARP) {
+        destination->mapId = sHomeDoors[startCity].exterior;
+        destination->warpId = sHomeDoors[startCity].exteriorWarp;
+    } else if (sourceMap == sHomeDoors[startCity].exterior
         && destination->mapId == sHomeDoors[startCity].interior
         && destination->warpId == HOUSE_ENTRY_WARP) {
         destination->mapId = MOM_HOUSE_MAP;

@@ -1609,12 +1609,12 @@ The canonical Mom interior is **`T20R0201`** (scr_seq **845**). See [Story-1](DE
 
 | Step | Direction | Mechanism |
 |------|-----------|--------|
-| **1** | Mom interior → start city outdoor door | Dynamic exit set by Mom’s script |
+| **1** | Mom interior → start city outdoor door | Map-load hook resolves New Bark warp 1 using the saved hometown |
 | **2** | Start city outdoor door → Mom interior | Map-load hook redirects the original house entry to Mom’s warp 0 |
 | **3** | New Bark door → displaced interior (start ≠ New Bark) | Map-load hook redirects Mom’s original entry to the displaced house’s warp 0 |
 | **4** | Displaced interior → New Bark outdoor | Map-load hook redirects the original mapped exit to New Bark warp 1 |
 
-**Designated home doors** (reference for Mom’s `_set_home_dynamic_warp` and `sHomeDoors` in `src/center_hub.c`). The ROM retains the original outdoor warp tables.
+**Designated home doors** (reference for `sHomeDoors` in `src/center_hub.c`). The ROM retains the original outdoor warp tables.
 
 | Idx | City | zone_event | warp | (x, z) | Outdoor hdr | Vanilla interior hdr |
 |-----|------|------------|------|--------|-------------|----------------------|
@@ -1639,20 +1639,15 @@ The canonical Mom interior is **`T20R0201`** (scr_seq **845**). See [Story-1](DE
 
 Goldenrod: NE house by Flower Shop (**not** Friendship Checker / `T25R0301`). Saffron: Copycat house warp **14** (**not** warp 7 / `T11R0801`).
 
-#### Step 1 — Mom exit (verified; keep as-is)
+#### Step 1 — Mom exit after the Hall of Fame
 
-**Verified working pattern (do not simplify):**
+Keep both original warps in event member **060**. The front door at (3, 10) uses map 60, anchor 1. The stairs at (3, 3) use map 64, anchor 0. When leaving map 63 through the front door, `Home_ResolveTransition` replaces the New Bark destination with the saved hometown’s outdoor map and warp. The player walks out normally after the intro and on every later visit.
 
-1. **Interior 060 warp slot 0** — change **(3, 10)** from `hdr=60, anchor=1` to **`hdr=0xFFF (4095), anchor=0x100 (256)`**. Keep warp slot **1** `(3,3)→64` untouched (stairs). Patched by `tools/patch_zone_event_start_city.py`.
-2. **Mom script 0** — after city pick, `set_dynamic_warp` using **`VAR_TEMP_x4000`–`x4004`** (cmd **240** reads all five args via `ScriptGetVar`, not literals). `_set_home_dynamic_warp` must match **outdoor map header + warp index** from table above.
-3. **No post-cutscene `warp`** — player walks to the door.
-4. **No coord script at (3, 10)** and **no removing warp slot 0** — both break stairs (black void) or misfire.
-
-**Engine reference (pret `field/field_control.c`):** warp with `anchor == 0x100` and `header == 0xFFF` uses `LocalFieldData.dynamicWarp`. Vanilla examples: zone_event **396–402** (elevator exits).
+The old door used header 0xFFF and anchor 0x100, which read `LocalFieldData.dynamicWarp`. Mom set that shared destination only during the intro. On a post-League save it pointed to the bedroom (map 64, warp −1, coordinates 6, 6). Elevators also use this slot. Leave it available to the engine and resolve home independently. No save migration is needed.
 
 #### Steps 2–4 — Home door swap
 
-`Home_ResolveTransition` runs in the shared Pokémon Center ARM9 map-load hook at **0x02052F94**, before the destination’s map events load. It matches the source map, original destination map, and original destination warp. The hook reads **`VAR_PLAYER_START_CITY` (0x4031)** through **`GetScriptVarPassSave(SavArray_Flags_get(...), ...)`**. The variable reader expects the flags/vars block. Passing the full save object reads the wrong location. A New Bark start or an invalid city keeps the original routes. Existing saves with a city chosen in Mom’s intro work without migration. The New Bark door was verified on an existing Violet save.
+`Home_ResolveTransition` runs in the shared Pokémon Center ARM9 map-load hook at **0x02052F94**, before the destination’s map events load. It matches the source map, original destination map, and original destination warp. The hook reads **`VAR_PLAYER_START_CITY` (0x4031)** through **`GetScriptVarPassSave(SavArray_Flags_get(...), ...)`**. The variable reader expects the flags/vars block. Passing the full save object reads the wrong location. A New Bark start or an invalid city keeps the original routes. Oak and older Mom selections use the same saved variable. The New Bark door was verified on an existing Violet save.
 
 ### Failed approaches (save future dev time)
 
@@ -1660,7 +1655,7 @@ Goldenrod: NE house by Flower Shop (**not** Friendship Checker / `T25R0301`). Sa
 |----------|----------------|
 | Remove interior exit warp + coord at (3,10) | Reindexes warps → bedroom **061** anchor **1** → wrong slot → **black void** on stairs |
 | `set_dynamic_warp` with literal map/x args | Args are var IDs; must `setvar VAR_TEMP_*` first |
-| `set_dynamic_warp` alone (vanilla exit warp) | Exit still hardwired to New Bark until slot 0 uses 0xFFF/0x100 |
+| Store the home exit in `dynamicWarp` | A later return can redirect the front door to the bedroom |
 | Post-cutscene `warp` to outdoor door | Wrong UX |
 | New Bark door coord script / remove static warp | Cascading wrong warps, black screen |
 | `FLAG_OPENWORLD_HOME_EXIT` gate on exit | False premise — Mom does not walk player onto door tile |
@@ -1681,11 +1676,11 @@ gcc -w -DCENTER_HUB_HOST_TEST -Iinclude src/center_hub.c scripts/dev/test_center
 build/test_center_hub
 ```
 
-**Files:** `armips/scr_seq/scr_seq_t20_mom_script0.s`, `tools/patch_scr_seq_t20_mom.py` (`2_845`), `tools/patch_zone_event_start_city.py` (interior **060** exit only), `scripts/dev/verify_start_city_patch.py`, `scripts/dev/verify_t20_mom_patch.py`, `data/text/545.txt`, `armips/include/vars.s`. Init header **618** stays vanilla.
+**Files:** `armips/scr_seq/scr_seq_t20_mom_script0.s`, `tools/patch_scr_seq_t20_mom.py` (`2_845`), `src/center_hub.c`, `scripts/dev/verify_start_city_patch.py`, `scripts/dev/verify_t20_mom_patch.py`, `data/text/545.txt`, `armips/include/vars.s`. Init header **618** stays vanilla.
 
 **Bedroom starter:** not used — bedroom scr_seq **846** stays vanilla (**no** `choose_starter`, no OnTransition starter hook). All starter picking is in **Mom script 0** only.
 
-**Change a home door** by checking its outdoor event member, warp index, coordinates, original interior header, and the reciprocal interior exit in `build/a032_vanilla`. Update **`sHomeDoors`**, **`EXPECTED_DOORS`**, and the **`_set_home_dynamic_warp`** branch and warp constant in Mom’s script. Verify that member **060** still has exactly two warps.
+**Change a home door** by checking its outdoor event member, warp index, coordinates, original interior header, and the reciprocal interior exit in `build/a032_vanilla`. Update **`sHomeDoors`**, **`EXPECTED_DOORS`**, and the expected exits in `scripts/dev/test_center_hub.c`. Verify that member **060** still has exactly two warps.
 
 **Dialogue:** Mom intro uses bank **545** strings **0–1**. Slot **1** routes to savings after the cutscene. Fanfares and flags unlock the touch menu during the intro.
 
@@ -2469,7 +2464,7 @@ python3 scripts/dev/find_msg_text.py "Olivine City" --bank 604
 
 `SHARED_POKEMON_CENTER` in `include/config.h` routes the 24 ordinary Centers into Route 32 1F (`MAP_R32PC0101`, header 169), preserving its basement (170) and nurse/PC services. **Indigo Plateau is excluded**: its outdoor entrance, League lobby, scripts, and Elite Four access retain their existing behavior. No exterior warp tables are rewritten.
 
-`src/center_hub.c` fully replaces vanilla `sub_02052F94` at ARM9 **0x02052F94**, resolving the destination before map events load while retaining vanilla previous-position, warp-anchor, and dynamic-warp bookkeeping. The shared front door resolves to the originating Center's original outdoor map/warp. Returning from the shared basement or Union Room preserves the origin. Mom's house/elevator dynamic-warp slot remains independent. Avoid the previously failed mid-function `Field_InitMapEvents` approach.
+`src/center_hub.c` fully replaces vanilla `sub_02052F94` at ARM9 **0x02052F94**, resolving the destination before map events load while retaining vanilla previous-position, warp-anchor, and dynamic-warp bookkeeping. The shared front door resolves to the originating Center's original outdoor map/warp. Returning from the shared basement or Union Room preserves the origin. Mom’s front door no longer uses the shared dynamic warp. Avoid the previously failed mid-function `Field_InitMapEvents` approach.
 
 `SAVE_MISC_DATA.centerHubOrigin` occupies the three former padding bytes at **0x2DD–0x2DF**: magic `CH` and a stable 1-based Center ID. The save chunk size and following field offsets do not change. Never reorder `gCenterHubDoors`; append future destinations. Older/invalid records fall back to Route 32. Loading a save inside the hub preserves both player position and origin; a save made in another legacy Center stays there until the player next enters a Center. Runtime reload/flash behavior still needs emulator playtesting.
 

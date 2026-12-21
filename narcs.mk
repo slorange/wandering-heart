@@ -990,7 +990,6 @@ $(ZONE_EVENT_NARC): $(ZONE_EVENT_DEPENDENCIES)
 	$(PYTHON) tools/patch_zone_event_r46_ferry.py $(ZONE_EVENT_DIR)/2_045
 	$(PYTHON) tools/patch_zone_event_kanto_waters_ferry.py $(ZONE_EVENT_DIR)/2_046 $(ZONE_EVENT_DIR)/2_054 $(ZONE_EVENT_DIR)/2_088 $(ZONE_EVENT_DIR)/2_089 $(ZONE_EVENT_DIR)/2_090
 	$(PYTHON) tools/patch_zone_event_cinnabar_blue.py $(ZONE_EVENT_DIR)/2_054
-	$(PYTHON) tools/patch_zone_event_start_city.py $(ZONE_EVENT_DIR)
 	$(PYTHON) scripts/dev/verify_start_city_patch.py
 	$(PYTHON) scripts/dev/verify_saffron_mart_clerks.py $(ZONE_EVENT_DIR)/2_365
 	$(PYTHON) scripts/build/patch_apricorn_trees.py $(ZONE_EVENT_DIR)

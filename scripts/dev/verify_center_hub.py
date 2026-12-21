@@ -10,8 +10,8 @@ import ndspy.rom
 import ndspy.codeCompression
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tools"))
-from patch_zone_event_start_city import parse_zone_event
+sys.path.insert(0, str(ROOT / "scripts/dev"))
+from verify_start_city_patch import parse_zone_event
 
 # Map-header eventsBank values: interior and exterior for each supported Center.
 EVENTS = {
@@ -34,8 +34,8 @@ def main():
     assert supported == set(EVENTS), "missing a reachable Center"
     for interior, exterior, anchor in doors:
         inner_member, outer_member = EVENTS[interior]
-        inner = parse_zone_event((ROOT / f"build/a032_vanilla/2_{inner_member:03}").read_bytes())[2]
-        outer = parse_zone_event((ROOT / f"build/a032_vanilla/2_{outer_member:03}").read_bytes())[2]
+        inner = parse_zone_event((ROOT / f"build/a032_vanilla/2_{inner_member:03}").read_bytes())
+        outer = parse_zone_event((ROOT / f"build/a032_vanilla/2_{outer_member:03}").read_bytes())
         assert inner[0][2:4] == (exterior, anchor), (interior, "wrong return destination")
         assert outer[anchor][2:4] == (interior, 0), (interior, "door is not reciprocal")
     # Map events and scripts for Indigo's outdoor map and lobby stay vanilla.
