@@ -29,3 +29,6 @@ The grass keeps rustling right\nin front of me!\r...Oh. That’s just me, isn’
 Can’t talk! I’m in the middle\nof a battle!
 One more hit should do it!\r...I’ve been saying that for\na while now.
 I’m winning, right?\nTell me I’m winning!
+I knew it! I knew there was\nsomething good in here!
+Finally! Something bit!\rDon’t scare it off!
+See? This time it really wasn’t\njust me rustling!

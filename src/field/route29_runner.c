@@ -64,24 +64,29 @@ enum { SPAWN_TIMER = COUNT, SPAWN_CALLER };
 // south. The game has at least 16 tiles of ground loaded in every direction.
 enum { HIDDEN_X = 11, HIDDEN_Z = 13, NEAR = 13, SEEN_X = 8, SEEN_Z = 7, APPROACH = 10 };
 
-// Trainers in a battle stand still and animate both Pokemon.
-enum { FOE_TURN = AIM, LUNGE_FRAME = WESTBOUND, PIXEL = 0x1000 };
+// Trainers in a battle stand still and animate both Pokemon. PHASE_LEFT counts
+// the steps until a searcher looks for a battle, then the attacks until it ends.
+enum { PHASE_LEFT = STEPS + 1, FOE_TURN, LUNGE_FRAME, FIGHT_DIR, PIXEL = 0x1000 };
+
+// The script a trainer runs when talked to. It also marks who is in a battle.
+enum { SCRIPT_TALK = 10, SCRIPT_BATTLE = 11 };
+
+// Every wild Pokemon needs a graphics slot, and Route 29 is close to the limit.
+enum { MAX_WILD_BATTLES = 2 };
 
 // RUNNERS is the most that can exist at once. They are created as the player
 // explores. Everyone else is in the map's event list.
-// Runners come first, then searchers and fighters, then every trainer's
-// Pokemon in the same order, then the wild opponents. Fighters are the wild
-// battlers followed by pairs of duelists. Keep in step
-// with scripts/build/patch_route29_runner.py.
+// Runners come first, then searchers and pairs of duelists, then every
+// trainer's Pokemon in the same order, then the searchers' wild opponents.
+// Keep in step with scripts/build/patch_route29_runner.py.
 enum {
     FIRST_ID = 13,
     RUNNERS = 3,
-    SEARCHERS = 3,
-    WILD_BATTLES = 1,
+    SEARCHERS = 4,
     DUELISTS = 2,
-    FIRST_FIGHTER = FIRST_ID + RUNNERS + SEARCHERS,
-    FIRST_DUELIST = FIRST_FIGHTER + WILD_BATTLES,
-    TRAINERS = RUNNERS + SEARCHERS + WILD_BATTLES + DUELISTS,
+    FIRST_SEARCHER = FIRST_ID + RUNNERS,
+    FIRST_DUELIST = FIRST_SEARCHER + SEARCHERS,
+    TRAINERS = RUNNERS + SEARCHERS + DUELISTS,
     FIRST_WILD = FIRST_ID + 2 * TRAINERS,
 };
 
@@ -124,23 +129,23 @@ static const u16 sTrainerSprites[] = {
 static BOOL IsTrainer(const LocalMapObject *obj)
 {
     return obj->unkC == MAP_R29 && obj->id >= FIRST_ID
-        && obj->id < FIRST_ID + TRAINERS && obj->scriptId == 10;
+        && obj->id < FIRST_ID + TRAINERS && (obj->scriptId == SCRIPT_TALK || obj->scriptId == SCRIPT_BATTLE);
 }
 
 static BOOL IsSearcher(const LocalMapObject *obj)
 {
-    return obj->id >= FIRST_ID + RUNNERS && obj->id < FIRST_FIGHTER;
+    return obj->id >= FIRST_SEARCHER && obj->id < FIRST_DUELIST;
 }
 
-static BOOL IsFighter(const LocalMapObject *obj)
+static BOOL IsDuelist(const LocalMapObject *obj)
 {
-    return obj->id >= FIRST_FIGHTER;
+    return obj->id >= FIRST_DUELIST;
 }
 
 static BOOL IsPokemon(const LocalMapObject *obj)
 {
     return obj->unkC == MAP_R29 && obj->id >= FIRST_ID + TRAINERS
-        && obj->id < FIRST_WILD + WILD_BATTLES && obj->scriptId == 0;
+        && obj->id < FIRST_WILD + SEARCHERS && obj->scriptId == 0;
 }
 
 // Replaces the native check, which only allows the player's follower and the
@@ -226,8 +231,9 @@ void Route29Runner_Init(LocalMapObject *obj)
     while (SpriteTaken(obj, sTrainerSprites[sprite]))
         sprite = (sprite + 1) % NELEMS(sTrainerSprites);
     obj->gfxId = sTrainerSprites[sprite];
-    state[WAIT_FRAMES] = IsFighter(obj) || IsSearcher(obj) ? 20 + (roll & 15) : 0;
-    if (IsFighter(obj)) {
+    state[WAIT_FRAMES] = IsDuelist(obj) || IsSearcher(obj) ? 20 + (roll & 15) : 0;
+    if (IsDuelist(obj)) {
+        state[FIGHT_DIR] = obj->facingInit & 3;
         state[FOE_TURN] = roll >> 15;
         state[LUNGE_FRAME] = 0;
         return;
@@ -236,6 +242,7 @@ void Route29Runner_Init(LocalMapObject *obj)
         state[SEARCH_DIR] = obj->facingInit;
         state[SEARCH_LENGTH] = state[SEARCH_LEFT] = 3 + ((roll >> 4) & 3);
         state[SPAWN_TIMER] = 30 + ((roll >> 6) & 31);
+        state[PHASE_LEFT] = 8 + (roll >> 11);
         return;
     }
     // SpawnRunner sets the position on the path.
@@ -356,6 +363,8 @@ static void SearchGrass(LocalMapObject *obj)
             u32 collision = Runner_CheckStep(obj, dir);
             if (!collision || CanSwap(mon, collision, x, z)) {
                 state[SEARCH_LEFT]--;
+                if (state[PHASE_LEFT])
+                    state[PHASE_LEFT]--;
                 state[TRAINER_DONE] = 0;
                 Follow(obj, mon);
                 RunStep(obj, dir, FALSE);
@@ -378,37 +387,23 @@ static void Nudge(LocalMapObject *mon, int dir, int pixels)
     mon->unk88[2] = sDZ[dir] * pixels * PIXEL;
 }
 
-// Take turns attacking. The battle lasts for the whole visit.
-static void Fight(LocalMapObject *obj)
+static LocalMapObject *Create(void *manager, int id, int script, int x, int z, int facing)
 {
-    u8 *state = obj->unkD8;
-    int foeId = obj->id - FIRST_FIGHTER + FIRST_WILD;
-    if (obj->id >= FIRST_DUELIST) {
-        // The first duelist of each pair runs the battle for both.
-        if ((obj->id - FIRST_DUELIST) & 1)
-            return;
-        foeId = obj->id + 1 + TRAINERS;
-    }
-    LocalMapObject *mon = Partner(obj);
-    LocalMapObject *foe = GetMapObjectByID((void *)obj->unkB4, foeId);
-    if (!mon || !foe || foe->unkC != MAP_R29)
-        return;
-    if (state[WAIT_FRAMES]) {
-        state[WAIT_FRAMES]--;
-        return;
-    }
-    int frame = state[LUNGE_FRAME];
-    if (frame >= (int)NELEMS(sLunge))
-        frame = 0;
-    int dir = obj->facingInit & 3;
-    Nudge(mon, dir, state[FOE_TURN] ? sRecoil[frame] : sLunge[frame]);
-    Nudge(foe, dir ^ 1, state[FOE_TURN] ? sLunge[frame] : sRecoil[frame]);
-    if (++frame == NELEMS(sLunge)) {
-        frame = 0;
-        state[FOE_TURN] ^= 1;
-        state[WAIT_FRAMES] = 24 + (gf_rand() & 31);
-    }
-    state[LUNGE_FRAME] = frame;
+    // Route29Runner_Init rolls the sprite before the graphics load.
+    ObjectEvent event = { .id = id, .gfxId = sTrainerSprites[0], .movement = 1, .script = script,
+        .facing = facing, .xRange = 0xFFFF, .zRange = 0xFFFF, .x = x, .z = z };
+    return MapObject_CreateFromEvent(manager, &event, MAP_R29);
+}
+
+// The game only frees a character's graphics on a map change. Follow what it
+// does when it swaps a sprite, or the graphics slots would slowly fill up.
+static void Remove(LocalMapObject *obj)
+{
+    void *manager = (void *)obj->unkB4;
+    u32 gfxId = obj->gfxId;
+    MapObject_Hide(obj);
+    MapObject_FreeGraphics(manager, gfxId, obj);
+    MapObject_Remove(obj);
 }
 
 static BOOL Within(const LocalMapObject *player, int x, int z, int width, int height)
@@ -418,19 +413,116 @@ static BOOL Within(const LocalMapObject *player, int x, int z, int width, int he
     return x >= -width && x <= width && z >= -height && z <= height;
 }
 
+static void EndBattle(LocalMapObject *obj, LocalMapObject *foe)
+{
+    u8 *state = obj->unkD8;
+    LocalMapObject *mon = Partner(obj);
+    if (mon)
+        Nudge(mon, NORTH, 0);
+    if (foe)
+        Remove(foe);
+    obj->scriptId = SCRIPT_TALK;
+    state[WAIT_FRAMES] = 20;
+    state[PHASE_LEFT] = 20 + (gf_rand() >> 11);
+}
+
+// Turn to face the Pokemon, which always follows one tile behind, and have a
+// wild one appear in the grass beyond it.
+static BOOL StartBattle(LocalMapObject *obj)
+{
+    void *manager = (void *)obj->unkB4;
+    u8 *state = obj->unkD8;
+    LocalMapObject *mon = Partner(obj);
+    int wildId = obj->id - FIRST_SEARCHER + FIRST_WILD;
+    LocalMapObject *player = GetMapObjectByID(manager, 0xFF);
+    int battles = 0;
+    if (!mon || !player)
+        return FALSE;
+    for (int i = 0; i < SEARCHERS; i++) {
+        LocalMapObject *foe = GetMapObjectByID(manager, FIRST_WILD + i);
+        LocalMapObject *other = GetMapObjectByID(manager, FIRST_SEARCHER + i);
+        if (!foe)
+            continue;
+        // A trainer on unloaded ground is frozen and would never finish.
+        if (other && !Within(player, foe->xCurr, foe->yCurr, NEAR, NEAR))
+            EndBattle(other, foe);
+        else
+            battles++;
+    }
+    if (battles >= MAX_WILD_BATTLES)
+        return FALSE;
+    int dir = NORTH;
+    while (obj->xCurr + sDX[dir] != mon->xCurr || obj->yCurr + sDZ[dir] != mon->yCurr) {
+        if (++dir > EAST)
+            return FALSE;
+    }
+    int x = mon->xCurr + sDX[dir], z = mon->yCurr + sDZ[dir];
+    if (GetMetatileBehaviorAt(Runner_GetFieldSystem(obj), x, z) != TILE_GRASS || Runner_CheckStep(mon, dir)
+        || !Create(manager, wildId, 0, x, z, dir ^ 1))
+        return FALSE;
+    Runner_SetFacing(obj, dir);
+    Runner_SetFacing(mon, dir);
+    obj->scriptId = SCRIPT_BATTLE;
+    state[FIGHT_DIR] = dir;
+    state[LUNGE_FRAME] = 0;
+    state[WAIT_FRAMES] = 30;
+    u16 roll = gf_rand();
+    state[FOE_TURN] = roll & 1;
+    state[PHASE_LEFT] = 4 + (roll >> 13);
+    return TRUE;
+}
+
+// Take turns attacking. Duelists battle for the whole visit. A wild battle
+// ends when the trainer's Pokemon lands the last attack.
+static void Fight(LocalMapObject *obj)
+{
+    u8 *state = obj->unkD8;
+    int foeId = obj->id - FIRST_SEARCHER + FIRST_WILD;
+    if (IsDuelist(obj)) {
+        // The first duelist of each pair runs the battle for both.
+        if ((obj->id - FIRST_DUELIST) & 1)
+            return;
+        foeId = obj->id + 1 + TRAINERS;
+    }
+    LocalMapObject *mon = Partner(obj);
+    LocalMapObject *foe = GetMapObjectByID((void *)obj->unkB4, foeId);
+    if (!mon || !foe || foe->unkC != MAP_R29) {
+        if (IsSearcher(obj))
+            EndBattle(obj, NULL);
+        return;
+    }
+    if (state[WAIT_FRAMES]) {
+        state[WAIT_FRAMES]--;
+        return;
+    }
+    int frame = state[LUNGE_FRAME];
+    if (frame >= (int)NELEMS(sLunge))
+        frame = 0;
+    int dir = state[FIGHT_DIR] & 3;
+    BOOL foeTurn = state[FOE_TURN];
+    Nudge(mon, dir, foeTurn ? sRecoil[frame] : sLunge[frame]);
+    Nudge(foe, dir ^ 1, foeTurn ? sLunge[frame] : sRecoil[frame]);
+    if (++frame == NELEMS(sLunge)) {
+        frame = 0;
+        state[FOE_TURN] = !foeTurn;
+        state[WAIT_FRAMES] = 24 + (gf_rand() & 31);
+        if (IsSearcher(obj)) {
+            if (state[PHASE_LEFT])
+                state[PHASE_LEFT]--;
+            if (!state[PHASE_LEFT] && !foeTurn) {
+                EndBattle(obj, foe);
+                return;
+            }
+        }
+    }
+    state[LUNGE_FRAME] = frame;
+}
+
 // Out of view, on loaded ground and not on top of anyone.
 static BOOL CanAppear(LocalMapObject *player, int x, int z)
 {
     return !Within(player, x, z, HIDDEN_X - 1, HIDDEN_Z - 1)
         && !(Runner_CheckTile(player, x, player->hCurr, z, NORTH) & ~1);
-}
-
-static LocalMapObject *Create(void *manager, int id, int script, int x, int z, int facing)
-{
-    // Route29Runner_Init rolls the sprite before the graphics load.
-    ObjectEvent event = { .id = id, .gfxId = sTrainerSprites[0], .movement = 1, .script = script,
-        .facing = facing, .xRange = 0xFFFF, .zRange = 0xFFFF, .x = x, .z = z };
-    return MapObject_CreateFromEvent(manager, &event, MAP_R29);
 }
 
 // Pick a random point just out of view from which a runner soon passes the
@@ -476,24 +568,13 @@ static BOOL SpawnRunner(void *manager, LocalMapObject *player, int id)
     PathTile(start[westbound], &x, &z);
     PathTile(start[westbound] - (westbound ? 1 : -1), &tailX, &tailZ);
     int facing = x == tailX ? (z < tailZ ? NORTH : SOUTH) : (x < tailX ? WEST : EAST);
-    LocalMapObject *runner = Create(manager, id, 10, x, z, facing);
+    LocalMapObject *runner = Create(manager, id, SCRIPT_TALK, x, z, facing);
     if (!runner)
         return FALSE;
     runner->unkD8[AIM] = start[westbound];
     runner->unkD8[WESTBOUND] = westbound;
     Create(manager, id + TRAINERS, 0, tailX, tailZ, facing);
     return TRUE;
-}
-
-// The game only frees a character's graphics on a map change. Follow what it
-// does when it swaps a sprite, or the graphics slots would slowly fill up.
-static void Remove(LocalMapObject *obj)
-{
-    void *manager = (void *)obj->unkB4;
-    u32 gfxId = obj->gfxId;
-    MapObject_Hide(obj);
-    MapObject_FreeGraphics(manager, gfxId, obj);
-    MapObject_Remove(obj);
 }
 
 // Remove runners who have left the area around the player, and bring in new
@@ -505,7 +586,7 @@ static void Remove(LocalMapObject *obj)
 static void ManageRunners(LocalMapObject *obj)
 {
     void *manager = (void *)obj->unkB4;
-    LocalMapObject *owner = GetMapObjectByID(manager, FIRST_ID + RUNNERS);
+    LocalMapObject *owner = GetMapObjectByID(manager, FIRST_SEARCHER);
     if (!owner)
         return;
     int last = owner->unkD8[SPAWN_CALLER];
@@ -548,9 +629,9 @@ void Route29Runner_Update(LocalMapObject *obj)
 {
     if (!IsTrainer(obj))
         return;
-    if (IsFighter(obj) || IsSearcher(obj))
+    if (IsDuelist(obj) || IsSearcher(obj))
         ManageRunners(obj);
-    if (IsFighter(obj)) {
+    if (IsDuelist(obj) || obj->scriptId == SCRIPT_BATTLE) {
         Fight(obj);
         return;
     }
@@ -577,6 +658,12 @@ void Route29Runner_Update(LocalMapObject *obj)
         return;
     }
     if (IsSearcher(obj)) {
+        if (!state[PHASE_LEFT]) {
+            if (StartBattle(obj))
+                return;
+            // No room, or too many battles already. Try again in a few steps.
+            state[PHASE_LEFT] = 1 + (gf_rand() >> 13);
+        }
         SearchGrass(obj);
         return;
     }

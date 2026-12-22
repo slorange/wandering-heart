@@ -7,13 +7,6 @@
 .create "build/route29_runner.bin", 0
     play_se SEQ_SE_DP_SELECT
     lockall
-    // Trainers in a battle keep their eyes on it.
-    compare VAR_SPECIAL_LAST_TALKED, 19
-    goto_if_eq _almost
-    compare VAR_SPECIAL_LAST_TALKED, 20
-    goto_if_eq _onemore
-    compare VAR_SPECIAL_LAST_TALKED, 21
-    goto_if_eq _winning
     faceplayer
     compare VAR_SPECIAL_LAST_TALKED, 14
     goto_if_eq _laps
@@ -25,6 +18,8 @@
     goto_if_eq _soaked
     compare VAR_SPECIAL_LAST_TALKED, 18
     goto_if_eq _rustle
+    compare VAR_SPECIAL_LAST_TALKED, 19
+    goto_if_eq _apricorns
     npc_msg 19
     goto _done
 _race:
@@ -42,15 +37,46 @@ _soaked:
 _rustle:
     npc_msg 27
     goto _done
-_almost:
+_apricorns:
+    npc_msg 23
+_done:
+    wait_button_or_walk_away
+    closemsg
+    releaseall
+    end
+.close
+
+// Trainers in a battle keep their eyes on it.
+.create "build/route29_battle.bin", 0
+    play_se SEQ_SE_DP_SELECT
+    lockall
+    compare VAR_SPECIAL_LAST_TALKED, 16
+    goto_if_eq _knewit
+    compare VAR_SPECIAL_LAST_TALKED, 17
+    goto_if_eq _finally
+    compare VAR_SPECIAL_LAST_TALKED, 18
+    goto_if_eq _notme
+    compare VAR_SPECIAL_LAST_TALKED, 20
+    goto_if_eq _onemore
+    compare VAR_SPECIAL_LAST_TALKED, 21
+    goto_if_eq _winning
     npc_msg 28
-    goto _done
+    goto _battledone
+_knewit:
+    npc_msg 31
+    goto _battledone
+_finally:
+    npc_msg 32
+    goto _battledone
+_notme:
+    npc_msg 33
+    goto _battledone
 _onemore:
     npc_msg 29
-    goto _done
+    goto _battledone
 _winning:
     npc_msg 30
-_done:
+_battledone:
     wait_button_or_walk_away
     closemsg
     releaseall
