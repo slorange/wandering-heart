@@ -17,36 +17,10 @@ VANILLA_NPCS = {0: 317, 1: 332, 2: 322, 3: 326, 6: 102, 7: 1032, 10: 326}
 # but its script needs objects 6 and 7, so remove it along with them.
 TUTORIAL_SCRIPT = 2
 
-# IDs run in this order from FIRST_ID, then each trainer's Pokemon follows in
-# the same order, then the wild opponents, which are created during play. Keep the counts in step with src/field/route29_runner.c.
-# The sprite is a placeholder until Route29Runner_Init rolls one.
-FIRST_ID = 13
+# The game creates the living trainers itself as the player explores, so they
+# are not in the event list. See src/field/route29_runner.c.
 TALK_SCRIPT = 10
 BATTLE_SCRIPT = 11
-# IDs reserved for runners. The game creates them as the player explores, so
-# they are not in the event list.
-RUNNERS = 3
-
-# Start inside a grass patch, with grass behind for the Pokemon. The facing
-# sets the axis they run along. The game stops them now and then to battle a wild
-# Pokemon, which it creates, so leave at least three grass tiles in a row.
-SEARCHERS = [
-    (656, 404, 3, 323),
-    (645, 400, 1, 347),
-    (597, 398, 2, 338),
-    (633, 396, 3, 321),
-]
-
-# Pairs of trainers facing each other, with two grass tiles between them for
-# their Pokemon.
-DUELISTS = [
-    (607, 394, 3, 341),
-    (610, 394, 2, 348),
-]
-
-# Valid map-event placeholder until Route29Runner_Init rolls a species.
-MARILL = 1032
-DELTAS = ((0, -1), (0, 1), (-1, 0), (1, 0))
 
 
 def main(mode, directory):
@@ -73,28 +47,6 @@ def main(mode, directory):
         if len(coords) != 16 or struct.unpack_from("<H", coords)[0] != TUTORIAL_SCRIPT:
             raise ValueError("Route 29 tutorial trigger does not match")
         coords = b""
-
-        ids = {struct.unpack_from("<H", obj)[0] for obj in objects}
-        occupied = {struct.unpack_from("<HH", obj, 24) for obj in objects}
-
-        def add(object_id, sprite, script, facing, x, z):
-            if object_id in ids or (x, z) in occupied:
-                raise ValueError(f"Route 29 object {object_id} conflicts with another event")
-            ids.add(object_id)
-            occupied.add((x, z))
-            # Unbounded ranges allow the full route.
-            objects.append(struct.pack("<14Hi", object_id, sprite, 1, 0, 0, script, facing,
-                                       0, 0, 0, 0xffff, 0xffff, x, z, 0))
-
-        trainers = [None] * RUNNERS + SEARCHERS + DUELISTS
-        for index, (x, z, facing, sprite) in enumerate(trainers[RUNNERS:], RUNNERS):
-            duelist = index >= RUNNERS + len(SEARCHERS)
-            add(FIRST_ID + index, sprite, BATTLE_SCRIPT if duelist else TALK_SCRIPT, facing, x, z)
-        for index, (x, z, facing, _) in enumerate(trainers[RUNNERS:], RUNNERS):
-            dx, dz = DELTAS[facing]
-            if index >= RUNNERS + len(SEARCHERS):
-                dx, dz = -dx, -dz
-            add(FIRST_ID + len(trainers) + index, MARILL, 0, facing, x - dx, z - dz)
         write_events(path, bgs, objects, warps, coords)
     else:
         raise ValueError(mode)

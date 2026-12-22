@@ -57,6 +57,12 @@ struct EncounterOverlayApi {
     void (*runGymHint)(u8 command, u16 choice);
 };
 
-const struct EncounterOverlayApi *EncounterOverlay_Open(BOOL *owned);
-void EncounterOverlay_Close(BOOL owned);
+// Code outside the resident overlay must define this as LONG_CALL first.
+#ifndef ENCOUNTER_OVERLAY_CALL
+#define ENCOUNTER_OVERLAY_CALL
+#endif
+
+// Calls made before Close reuse the loaded overlay instead of loading it again.
+const struct EncounterOverlayApi *ENCOUNTER_OVERLAY_CALL EncounterOverlay_Open(BOOL *owned);
+void ENCOUNTER_OVERLAY_CALL EncounterOverlay_Close(BOOL owned);
 #endif
