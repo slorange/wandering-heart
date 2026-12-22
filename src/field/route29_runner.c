@@ -4,6 +4,7 @@
 #include "constants/species.h"
 #include "constants/wandering_dex.h"
 #include "map_events_internal.h"
+#include "trainer_species.h"
 
 void LONG_CALL Runner_SetFacing(LocalMapObject *obj, int direction);
 u32 LONG_CALL Runner_CheckStep(LocalMapObject *obj, int direction);
@@ -177,8 +178,12 @@ static BOOL SpriteTaken(LocalMapObject *obj, int gfxId)
 
 static unsigned RollCompanion(void)
 {
-    unsigned slot = (gf_rand() * (SPECIES_ARCEUS + NELEMS(sWanderingDexExtras))) >> 16;
-    return slot < SPECIES_ARCEUS ? slot + 1 : sWanderingDexExtras[slot - SPECIES_ARCEUS];
+    unsigned species;
+    do {
+        unsigned slot = (gf_rand() * (SPECIES_ARCEUS + NELEMS(sWanderingDexExtras))) >> 16;
+        species = slot < SPECIES_ARCEUS ? slot + 1 : sWanderingDexExtras[slot - SPECIES_ARCEUS];
+    } while (IsTrainerBannedSpecies(species));
+    return species;
 }
 
 // Roll a wild Pokemon exactly as a grass encounter on this map would, then keep

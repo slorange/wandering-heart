@@ -148,6 +148,7 @@ static BOOL IsStrongerTrainer(u8 trainerClass, u32 trainerId)
 
 #ifdef TRAINER_RANDOM_SPECIES
 #include "stone_level_evolution.h"
+#include "trainer_species.h"
 
 static u8 StrongTrainerEvolutionRequirement(u16 target, u8 normalLevel, u8 level)
 {
@@ -239,13 +240,7 @@ static const u16 sExtraTrainerSpecies[] = {
 
 static BOOL IsRandomTrainerSpeciesEligible(u16 species)
 {
-    if ((species >= SPECIES_ARTICUNO && species <= SPECIES_MOLTRES)
-        || (species >= SPECIES_MEWTWO && species <= SPECIES_MEW)
-        || (species >= SPECIES_RAIKOU && species <= SPECIES_SUICUNE)
-        || (species >= SPECIES_LUGIA && species <= SPECIES_CELEBI)
-        || (species >= SPECIES_REGIROCK && species <= SPECIES_DEOXYS)
-        || (species >= SPECIES_UXIE && species <= SPECIES_ARCEUS)
-        || species == SPECIES_UNOWN || species == SPECIES_SMEARGLE) {
+    if (IsTrainerBannedSpecies(species) || species == SPECIES_SMEARGLE) {
         return FALSE;
     }
 
