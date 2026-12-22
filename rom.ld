@@ -452,6 +452,10 @@ FsysFollowMonClear = 0x0206A06C | 1;
 
 CreateSpecialFieldObject = 0x0205E294 | 1;
 DeleteMapObject = 0x0205E400 | 1;
+MapObject_CreateFromEvent = 0x0205E1D0 | 1;
+MapObject_Remove = 0x0205E3CC | 1;
+MapObject_Hide = 0x0205E420 | 1;
+MapObject_FreeGraphics = 0x021FA108 | 1;
 MapObject_GetCurrentX = 0x0205F914 | 1;
 MapObject_SetCurrentX = 0x0205F918 | 1;
 MapObject_GetCurrentY = 0x0205F934 | 1;

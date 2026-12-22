@@ -21,12 +21,9 @@ TUTORIAL_SCRIPT = 2
 # the same order, then the wild opponents. Keep the counts in step with src/field/route29_runner.c.
 # The sprite is a placeholder until Route29Runner_Init rolls one.
 FIRST_ID = 13
-# Spread along the path, alternating direction so that pairs meet.
-RUNNERS = [
-    (665, 398, 2, 318),
-    (582, 400, 3, 346),
-    (633, 402, 3, 345),
-]
+# IDs reserved for runners. The game creates them as the player explores, so
+# they are not in the event list.
+RUNNERS = 3
 
 # Start inside a grass patch, with grass behind for the Pokemon. The facing
 # sets the axis they run along.
@@ -87,12 +84,12 @@ def main(mode, directory):
             objects.append(struct.pack("<14Hi", object_id, sprite, 1, 0, 0, script, facing,
                                        0, 0, 0, 0xffff, 0xffff, x, z, 0))
 
-        trainers = RUNNERS + SEARCHERS + WILD_BATTLES + DUELISTS
-        for index, (x, z, facing, sprite) in enumerate(trainers):
+        trainers = [None] * RUNNERS + SEARCHERS + WILD_BATTLES + DUELISTS
+        for index, (x, z, facing, sprite) in enumerate(trainers[RUNNERS:], RUNNERS):
             add(FIRST_ID + index, sprite, 10, facing, x, z)
-        for index, (x, z, facing, _) in enumerate(trainers):
+        for index, (x, z, facing, _) in enumerate(trainers[RUNNERS:], RUNNERS):
             dx, dz = DELTAS[facing]
-            if index >= len(RUNNERS) + len(SEARCHERS):
+            if index >= RUNNERS + len(SEARCHERS):
                 dx, dz = -dx, -dz
             add(FIRST_ID + len(trainers) + index, MARILL, 0, facing, x - dx, z - dz)
         for index, (x, z, facing, _) in enumerate(WILD_BATTLES):

@@ -15,19 +15,31 @@ FieldSystem *LONG_CALL Runner_GetFieldSystem(LocalMapObject *obj);
 void LONG_CALL CacheWildLevelCapFromFieldSystem(FieldSystem *fsys);
 struct PartyPokemon *LONG_CALL CreateEcologyWildMon(u32 encounterType, u32 rodType, u32 ivs);
 
-// Distance along the two-way walking route. Westbound runners can take
-// the one-way shortcut below and rejoin at distance 125.
+// One entry of a map's event list.
+typedef struct {
+    u16 id, gfxId, movement, type, flag, script, facing, param[3], xRange, zRange, x, z;
+    s32 height;
+} ObjectEvent;
+
+LocalMapObject *LONG_CALL MapObject_CreateFromEvent(void *manager, const ObjectEvent *event, u32 mapId);
+void LONG_CALL MapObject_Hide(LocalMapObject *obj);
+void LONG_CALL MapObject_FreeGraphics(void *manager, u32 gfxId, LocalMapObject *ignore);
+void LONG_CALL MapObject_Remove(LocalMapObject *obj);
+
+// Distance along the two-way walking route. Westbound runners can take the
+// one-way shortcut below and rejoin at REJOIN. Both ends lie more than NEAR
+// tiles past the route's borders, so nobody on Route 29 sees a runner stop.
 static const struct { u16 x, z, distance; } sPath[] = {
-    {665,398,0}, {652,398,13}, {652,409,24}, {644,409,32}, {644,411,34},
-    {633,411,45}, {633,402,54}, {638,402,59}, {638,398,63}, {626,398,75},
-    {618,398,83}, {618,394,87}, {612,394,93}, {612,391,96}, {604,391,104},
-    {604,400,113}, {594,400,123}, {594,402,125}, {584,402,135}, {584,400,137},
-    {582,400,139},
+    {686,400,0}, {665,400,21}, {665,398,23}, {652,398,36}, {652,409,47},
+    {644,409,55}, {644,411,57}, {633,411,68}, {633,402,77}, {638,402,82},
+    {638,398,86}, {626,398,98}, {618,398,106}, {618,394,110}, {612,394,116},
+    {612,391,119}, {604,391,127}, {604,400,136}, {594,400,146}, {594,402,148},
+    {584,402,158}, {584,400,160}, {572,400,172}, {572,402,174}, {560,402,186},
 };
 
 #define WEST_END (sPath[NELEMS(sPath) - 1].distance)
 enum { NORTH, SOUTH, WEST, EAST };
-enum { LEDGE_X = 597, TAKEOFF_Z = 400, LANDING_Z = 402, REJOIN = 125 };
+enum { LEDGE_X = 597, TAKEOFF_Z = 400, LANDING_Z = 402, REJOIN = 148 };
 enum { RUN_NORTH = 0x10, JUMP_DOWN_TWO = 0x39 };
 static const s8 sDX[] = {0, 0, -1, 1};
 static const s8 sDZ[] = {-1, 1, 0, 0};
@@ -42,9 +54,20 @@ enum { AIM, WESTBOUND, WAIT_FRAMES, BLOCKED, COUNT, STEPS, TRAINER_DONE = STEPS 
 // bytes for a direction, the steps left before turning and the patrol length.
 enum { SEARCH_DIR = AIM, SEARCH_LEFT = WESTBOUND, SEARCH_LENGTH = BLOCKED, TILE_GRASS = 2 };
 
+// The first searcher also stores the timer for creating runners, and the ID of
+// the last trainer to run it. See ManageRunners.
+enum { SPAWN_TIMER = COUNT, SPAWN_CALLER };
+
+// Distances in tiles from the player. The camera shows about 9 tiles to each
+// side, 9 north and 7 south, and a tall Pokemon can reach in from further
+// south. The game has at least 16 tiles of ground loaded in every direction.
+enum { HIDDEN_X = 11, HIDDEN_Z = 13, NEAR = 13, SEEN_X = 8, SEEN_Z = 7, APPROACH = 10 };
+
 // Trainers in a battle stand still and animate both Pokemon.
 enum { FOE_TURN = AIM, LUNGE_FRAME = WESTBOUND, PIXEL = 0x1000 };
 
+// RUNNERS is the most that can exist at once. They are created as the player
+// explores. Everyone else is in the map's event list.
 // Runners come first, then searchers and fighters, then every trainer's
 // Pokemon in the same order, then the wild opponents. Fighters are the wild
 // battlers followed by pairs of duelists. Keep in step
@@ -198,7 +221,7 @@ void Route29Runner_Init(LocalMapObject *obj)
     while (SpriteTaken(obj, sTrainerSprites[sprite]))
         sprite = (sprite + 1) % NELEMS(sTrainerSprites);
     obj->gfxId = sTrainerSprites[sprite];
-    state[WAIT_FRAMES] = 20 + (roll & 15);
+    state[WAIT_FRAMES] = IsFighter(obj) || IsSearcher(obj) ? 20 + (roll & 15) : 0;
     if (IsFighter(obj)) {
         state[FOE_TURN] = roll >> 15;
         state[LUNGE_FRAME] = 0;
@@ -207,15 +230,10 @@ void Route29Runner_Init(LocalMapObject *obj)
     if (IsSearcher(obj)) {
         state[SEARCH_DIR] = obj->facingInit;
         state[SEARCH_LENGTH] = state[SEARCH_LEFT] = 3 + ((roll >> 4) & 3);
+        state[SPAWN_TIMER] = 30 + ((roll >> 6) & 31);
         return;
     }
-    for (unsigned i = 0; i < NELEMS(sPath); i++) {
-        if (sPath[i].x == obj->xCurr && sPath[i].z == obj->yCurr) {
-            state[AIM] = sPath[i].distance;
-            break;
-        }
-    }
-    state[WESTBOUND] = (obj->id - FIRST_ID) % 2 == 0;
+    // SpawnRunner sets the position on the path.
     state[COUNT] = state[BLOCKED] = 0;
 }
 
@@ -388,10 +406,145 @@ static void Fight(LocalMapObject *obj)
     state[LUNGE_FRAME] = frame;
 }
 
+static BOOL Within(const LocalMapObject *player, int x, int z, int width, int height)
+{
+    x -= player->xCurr;
+    z -= player->yCurr;
+    return x >= -width && x <= width && z >= -height && z <= height;
+}
+
+// Out of view, on loaded ground and not on top of anyone.
+static BOOL CanAppear(LocalMapObject *player, int x, int z)
+{
+    return !Within(player, x, z, HIDDEN_X - 1, HIDDEN_Z - 1)
+        && !(Runner_CheckTile(player, x, player->hCurr, z, NORTH) & ~1);
+}
+
+static LocalMapObject *Create(void *manager, int id, int script, int x, int z, int facing)
+{
+    // Route29Runner_Init rolls the sprite before the graphics load.
+    ObjectEvent event = { .id = id, .gfxId = sTrainerSprites[0], .movement = 1, .script = script,
+        .facing = facing, .xRange = 0xFFFF, .zRange = 0xFFFF, .x = x, .z = z };
+    return MapObject_CreateFromEvent(manager, &event, MAP_R29);
+}
+
+// Pick a random point just out of view from which a runner soon passes the
+// player, in either direction.
+static BOOL SpawnRunner(void *manager, LocalMapObject *player, int id)
+{
+    int found[2] = {0}, start[2], x, z, tailX, tailZ;
+    for (int aim = 0; aim <= WEST_END; aim++) {
+        PathTile(aim, &x, &z);
+        if (!Within(player, x, z, NEAR, NEAR) || !CanAppear(player, x, z))
+            continue;
+        for (int west = 0; west < 2; west++) {
+            int stride = west ? 1 : -1;
+            // The Pokemon starts one tile behind.
+            int tail = aim - stride;
+            if (tail < 0 || tail > WEST_END)
+                continue;
+            PathTile(tail, &tailX, &tailZ);
+            if (!CanAppear(player, tailX, tailZ))
+                continue;
+            for (int i = 1; i <= APPROACH; i++) {
+                int ahead = aim + i * stride;
+                if (ahead < 0 || ahead > WEST_END)
+                    break;
+                int aheadX, aheadZ;
+                PathTile(ahead, &aheadX, &aheadZ);
+                if (Within(player, aheadX, aheadZ, SEEN_X, SEEN_Z)) {
+                    if ((gf_rand() * ++found[west]) >> 16 == 0)
+                        start[west] = aim;
+                    break;
+                }
+            }
+        }
+    }
+    // Choose the direction first. A bend in the path can offer many more
+    // starting points on one side.
+    int westbound = gf_rand() & 1;
+    if (!found[westbound])
+        westbound ^= 1;
+    if (!found[westbound])
+        return FALSE;
+
+    PathTile(start[westbound], &x, &z);
+    PathTile(start[westbound] - (westbound ? 1 : -1), &tailX, &tailZ);
+    int facing = x == tailX ? (z < tailZ ? NORTH : SOUTH) : (x < tailX ? WEST : EAST);
+    LocalMapObject *runner = Create(manager, id, 10, x, z, facing);
+    if (!runner)
+        return FALSE;
+    runner->unkD8[AIM] = start[westbound];
+    runner->unkD8[WESTBOUND] = westbound;
+    Create(manager, id + TRAINERS, 0, tailX, tailZ, facing);
+    return TRUE;
+}
+
+// The game only frees a character's graphics on a map change. Follow what it
+// does when it swaps a sprite, or the graphics slots would slowly fill up.
+static void Remove(LocalMapObject *obj)
+{
+    void *manager = (void *)obj->unkB4;
+    u32 gfxId = obj->gfxId;
+    MapObject_Hide(obj);
+    MapObject_FreeGraphics(manager, gfxId, obj);
+    MapObject_Remove(obj);
+}
+
+// Remove runners who have left the area around the player, and bring in new
+// ones over time. The game stops updating a character while the ground under it
+// is not loaded, so no single trainer can do this for the whole route. Every
+// trainer in the event list calls it, and at least one is always near the
+// player. They update in ID order, so an ID that has not gone up means that a
+// new frame has begun.
+static void ManageRunners(LocalMapObject *obj)
+{
+    void *manager = (void *)obj->unkB4;
+    LocalMapObject *owner = GetMapObjectByID(manager, FIRST_ID + RUNNERS);
+    if (!owner)
+        return;
+    int last = owner->unkD8[SPAWN_CALLER];
+    owner->unkD8[SPAWN_CALLER] = obj->id;
+    if (obj->id > last)
+        return;
+    u8 *timer = &owner->unkD8[SPAWN_TIMER];
+    LocalMapObject *player = GetMapObjectByID(manager, 0xFF);
+    int freeId = 0;
+    if (!player)
+        return;
+    for (int id = FIRST_ID; id < FIRST_ID + RUNNERS; id++) {
+        LocalMapObject *runner = GetMapObjectByID(manager, id);
+        if (!runner) {
+            freeId = id;
+            continue;
+        }
+        LocalMapObject *mon = Partner(runner);
+        if (!IsTrainer(runner) || Within(player, runner->xCurr, runner->yCurr, NEAR, NEAR)
+            || (mon && Within(player, mon->xCurr, mon->yCurr, NEAR, NEAR)))
+            continue;
+        if (mon)
+            Remove(mon);
+        Remove(runner);
+        // Shadows and rustles notice on their next update. Do not reuse the ID
+        // before then or they would attach to the new runner.
+        if (*timer < 2)
+            *timer = 2;
+    }
+    if (*timer) {
+        --*timer;
+        return;
+    }
+    // Three to seven seconds apart. Try again soon if there is no room, or if
+    // the path is not near the player.
+    *timer = freeId && SpawnRunner(manager, player, freeId) ? 90 + (gf_rand() & 127) : 15;
+}
+
 void Route29Runner_Update(LocalMapObject *obj)
 {
     if (!IsTrainer(obj))
         return;
+    if (IsFighter(obj) || IsSearcher(obj))
+        ManageRunners(obj);
     if (IsFighter(obj)) {
         Fight(obj);
         return;
@@ -432,8 +585,9 @@ void Route29Runner_Update(LocalMapObject *obj)
         int x, z;
         PathTile(state[AIM], &x, &z);
         if (obj->xCurr == x && obj->yCurr == z) {
-            if (state[AIM] == 0 || state[AIM] == WEST_END)
-                state[WESTBOUND] = state[AIM] == 0;
+            // Out of sight past the border, about to be removed.
+            if (state[AIM] == (state[WESTBOUND] ? WEST_END : 0))
+                return;
             state[AIM] += state[WESTBOUND] ? 1 : -1;
             PathTile(state[AIM], &x, &z);
         }
