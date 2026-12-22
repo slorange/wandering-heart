@@ -18,8 +18,6 @@ Work that must ship before **initial release**. [DESIGN-FUTURE.md](DESIGN-FUTURE
 Implemented or suspected-fixed items that still need an in-game playtest before they can be removed.
 
 
-- **Living trainers — Route 29** — Check six random Pokémon on entry, stable through dialogue, Bag use, battles and saving/reloading. Block a runner against terrain and watch them swap with their own Pokémon to retreat. Check that other pairs and the player still block movement. Re-enter for fresh rolls and check large sprites and turnarounds.
-
 - **KB-27 — field graphics** — Start from an in-game save. Alternate wild battles, Bag use, doors, Fly and Abra travel during a long session. Watch the player, follower and NPCs for split sprites or a black field. If it recurs, capture a DeSmuME state before restarting and note the map and last action.
 
 - **Post-battle party heal** — Let the lead faint, win and check the follower before moving. Rematch a Gym Leader without walking and check HP, status and PP. Test fleeing, catching, a Battle Box swap and a blackout. Repeat on desktop and phone and check for crashes or Bad Eggs.
@@ -28,7 +26,7 @@ Implemented or suspected-fixed items that still need an in-game playtest before 
 - **S.S. Aqua** - Confirm the captain mentions Plates without giving an item before or after Blue, including on a repeat trip. Sail both directions without doing either quest. Start hide-and-seek, leave, return, find the girl on B1F and receive one Ability Patch. Test a full Bag and retry, a previous crossing on an older save, and the sailor battle before and after the search. Check that the reunion never announces the wrong port and the reward cannot repeat.
 - **Silph Co.** - Test the elevator without Rotom and with Rotom leading, then check the appliance room and return trip.
 - **Pallet Town — after Red** - Verify no starter scene or Poké Balls appear and Mr. Pokémon offers the Orb directly. Try an older save awaiting a starter by visiting Oak’s lab first. Confirm rematching Red leaves quest progress intact and Oak still gives the Jade Orb when eligible.
-- **Pickup ability** - After battles, verify that Pickup can grant one held item to a Pokémon with an empty slot and preserves any item already held. Check the reward cutoffs at levels 40 and 80 and verify that level 100 yields only Pokémon upgrades.
+- **Pickup ability** - Check the reward cutoffs at levels 40 and 80 and verify that level 100 yields only Pokémon upgrades.
 
 ---
 

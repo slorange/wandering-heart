@@ -11,7 +11,8 @@ u32 LONG_CALL Runner_CheckTile(LocalMapObject *obj, int x, int height, int z, in
 void LONG_CALL Runner_StartMovement(LocalMapObject *obj, int command);
 BOOL LONG_CALL Runner_TickMovement(LocalMapObject *obj);
 
-// Distance in tiles from New Bark at each turn. Both directions avoid ledges.
+// Distance along the two-way walking route. Westbound runners can take
+// the one-way shortcut below and rejoin at distance 125.
 static const struct { u16 x, z, distance; } sPath[] = {
     {665,398,0}, {652,398,13}, {652,409,24}, {644,409,32}, {644,411,34},
     {633,411,45}, {633,402,54}, {638,402,59}, {638,398,63}, {626,398,75},
@@ -22,6 +23,8 @@ static const struct { u16 x, z, distance; } sPath[] = {
 
 #define WEST_END (sPath[NELEMS(sPath) - 1].distance)
 enum { NORTH, SOUTH, WEST, EAST };
+enum { LEDGE_X = 597, TAKEOFF_Z = 400, LANDING_Z = 402, REJOIN = 125 };
+enum { RUN_NORTH = 0x10, JUMP_DOWN_TWO = 0x39 };
 static const s8 sDX[] = {0, 0, -1, 1};
 static const s8 sDZ[] = {-1, 1, 0, 0};
 static const u8 sRight[] = {EAST, WEST, NORTH, SOUTH};
@@ -155,10 +158,10 @@ static LocalMapObject *Partner(LocalMapObject *obj)
     return mon && mon->unkC == MAP_R29 && mon->movement == 1 && mon->scriptId == 0 ? mon : NULL;
 }
 
-static void RunStep(LocalMapObject *obj, int dir)
+static void RunStep(LocalMapObject *obj, int dir, BOOL jump)
 {
     Runner_SetFacing(obj, dir);
-    Runner_StartMovement(obj, 16 + dir);
+    Runner_StartMovement(obj, jump ? JUMP_DOWN_TWO : RUN_NORTH + dir);
     obj->flags |= MAPOBJECTFLAG_SINGLE_MOVEMENT;
 }
 
@@ -207,7 +210,12 @@ void Route29Runner_Update(LocalMapObject *obj)
                               : (obj->xCurr > x ? WEST : EAST);
     }
     LocalMapObject *mon = Partner(obj);
-    u32 collision = Runner_CheckStep(obj, dir);
+    // The ledge itself is impassable to normal steps. Check the landing
+    // instead, retaining the walking path if someone is already below.
+    BOOL jump = !state[COUNT] && state[WESTBOUND] && dir == WEST
+        && obj->xCurr == LEDGE_X && obj->yCurr == TAKEOFF_Z
+        && !Runner_CheckTile(obj, LEDGE_X, obj->hCurr, LANDING_Z, SOUTH);
+    u32 collision = jump ? 0 : Runner_CheckStep(obj, dir);
     if (collision && !CanSwap(mon, collision, obj->xCurr + sDX[dir], obj->yCurr + sDZ[dir])) {
         Runner_SetFacing(obj, dir);
         state[WAIT_FRAMES] = 4 + obj->id - FIRST_ID;
@@ -230,17 +238,28 @@ void Route29Runner_Update(LocalMapObject *obj)
     }
     // The only tile the companion may enter is the one being vacated by
     // its own trainer. Other runners still see both members as obstacles.
-    if (mon) {
+    if (mon && mon->xCurr == LEDGE_X && mon->yCurr == TAKEOFF_Z
+        && obj->xCurr == LEDGE_X && obj->yCurr == LANDING_Z) {
+        RunStep(mon, SOUTH, TRUE);
+    } else if (mon) {
         for (int follow = NORTH; follow <= EAST; follow++) {
             if (mon->xCurr + sDX[follow] == obj->xCurr && mon->yCurr + sDZ[follow] == obj->yCurr) {
-                RunStep(mon, follow);
+                RunStep(mon, follow, FALSE);
                 break;
             }
         }
     }
     state[BLOCKED] = 0;
-    if (state[COUNT])
+    if (jump) {
+        // Walk west along the foot of the ledge to (594, 402). Reuse the
+        // detour stack so the normal obstacle checks still apply below.
+        state[AIM] = REJOIN;
+        state[COUNT] = 3;
+        state[STEPS] = state[STEPS + 1] = state[STEPS + 2] = WEST;
+        dir = SOUTH;
+    } else if (state[COUNT]) {
         state[COUNT]--;
+    }
     state[TRAINER_DONE] = 0;
-    RunStep(obj, dir);
+    RunStep(obj, dir, jump);
 }

@@ -34,6 +34,7 @@ Implementation recipes only — link **to** [DESIGN.md](DESIGN.md) / CHANGELOG /
 | Important msg banks | [Known `data/text` banks](#known-datatext-banks-tracked--important) |
 | What to patch first | [Easy wins vs awkward targets](#easy-wins-vs-awkward-targets) |
 | Upstream scope | [Scope reminder (upstream)](#scope-reminder-upstream) |
+| Living trainers | [Route 29 prototype and path generation](#living-trainers-on-route-29) |
 | Badge coord gates | [Badge gate blocks](#badge-gate-blocks-field-scripting) → [Recipe](#recipe-for-a-new-gate), [League gate reference](#pokémon-league-reception-gate-r22r0101) |
 | Route 36 Sudowoodo | [Remove Sudowoodo block (Route 36)](#remove-sudowoodo-block-route-36--verified) |
 | Route 32 gate | [Remove Route 32 badge gate](#remove-route-32-badge-gate-south-of-violet--verified-pattern) |
@@ -418,6 +419,38 @@ Every map uses **separate indices** from pret [`map_headers.h`](https://github.c
 | **`msgBank`** | msgdata `a/0/2/7` | `data/text/<bank>.txt` |
 
 **Gotchas:** header id ≠ any member (Route 32 header **36** → zone_event **033**, scr_seq **232**). **`eventsBank` 077** = Ecruteak Gym, not Olivine header **77**. Walkable Route 44 = zone_event **043**, not pret `046_R44`. Wrong scr_seq member sticks in `base/root/` until re-extract from `rom.nds`. Find indices: pret filenames, [World placement (DSPRE)](#world-placement-dspre), `scripts/dev/find_zone_event_member.py`, `scripts/local/_scan_zone_events.py`.
+
+## Living trainers on Route 29
+
+**Baseline at `3a45b36fb` on `LivingTrainers`.** [Future-10](DESIGN-FUTURE.md#future-10-living-trainers--interactions) describes the longer-term design. The prototype now has six runners, three each way, with six Pokémon. They turn around at both ends and offer individual flavour dialogue. The runner count, starting tiles and paths are specific to this test. There are no generated battles, trades, location rewards or permanent trainer identities yet.
+
+### Where the runners come from
+
+- **Route 29** uses map header **33** (`MAP_R29`), zone event **030**, script bank **225**, script header **470** and message bank **373**. Keep those namespaces separate. Coordinates are outdoor matrix X/Z. In `LocalMapObject`, `yCurr` is tile Z and `hCurr` is height.
+- **Placement.** `narcs.mk` runs `scripts/build/patch_route29_runner.py` in scripts and events modes. Run the event patch **after** the Apricorn tree patch or it changes the trees’ IDs. Original objects 0–12 stay intact. Runners 13–18 share movement 1 and local script 10. Partners 19–24 start one tile behind, with movement 1 and script 0. Validate object IDs, positions and object capacity again before adding a new population.
+- **Dialogue.** Append at zero-based script slot 9 with `append_preserving_layout`. `armips/scr_seq/scr_seq_route29_runner.s` locks movement, faces the player, branches on `VAR_SPECIAL_LAST_TALKED`, uses messages 19–24 in `data/text/373.txt` and releases movement. Preserve the original bank’s relative jumps and movement data.
+- **Dispatch.** `routinepointers` replaces movement 1’s empty init/update callbacks at ARM9 `0x020FCEE0` and `0x020FCEE4`. This is a global table. Keep the map, ID and script checks in `src/field/route29_runner.c` so unrelated objects retain the original idle behaviour. `rom.ld` defines the native `Runner_*` calls. The runner code lives in field overlay **131**.
+- **Visit state.** The map object is the unit of persistence. Init rolls one of two trainer sprites and each companion independently picks a base species from 1–493 plus `sWanderingDexExtras` in `include/constants/wandering_dex.h`. The map event’s Marill is a placeholder. Assign `MON_OVERWORLD_TAG_START + species` before graphics initialization. All 510 tags and corresponding textures were found in the build. Vanilla follower IDs can be invalid in this fork. Leave the player’s follower alone.
+
+### Movement and collision details
+
+`sPath` holds 21 turns with cumulative tile distances 0–139. `PathTile` interpolates along axis-aligned segments. Each spawn must match a waypoint. The runner’s native 16-byte `unkD8` stores progress, direction, delays, an eight-step detour stack and a movement completion flag. The game can serialize this block. Keep saved state small and avoid storing pointers in it. Test a fresh route entry when changing the layout or object list.
+
+`Runner_CheckStep` checks each actual move. Collision bit 4 means an object is in the way. A terrain-only failure can mean the next map section is unloaded. Runners stagger retries by ID. `FindPass` searches a 7×7 area, prefers the right side, checks up to four rejoin positions and can retreat after repeated blockage. Recheck every queued step. `CanSwap` allows an object-only collision with the runner’s own partner in both planning and execution. Without that exception the player can trap a pair against terrain.
+
+The trainer looks up its live partner by ID + 6 through the object manager at offset `0xB4`. Its task advances both native movements and waits for both to finish. The Pokémon enters the tile the trainer vacates. This also handles swaps. Avoid adding a second movement tick in the partner callback.
+
+**One-way jump test.** Westbound runners at (597, 400) check the landing at (597, 402) before jumping over the south ledge. A blocked landing leaves the walking route available. The Pokémon moves onto the takeoff tile and jumps on the trainer’s next step. The trainer walks three tiles west to (594, 402), rejoining at distance 125. Eastbound runners walk around. Native command `0x39` moved two tiles south in 16 frames in the ARM test. The shortcut currently depends on those coordinates, that distance and the three queued steps.
+
+### Next experiment — generate paths at build time
+
+Start with Route 29 only. Read the effective terrain and event data, including project patches. In this build, `a/0/4/1` member 0 is the outdoor matrix. Header 33 occupies cells 582–584. For this matrix the header grid begins at byte 8, followed by one height byte per cell and then the 16-bit land member IDs. The three `a/0/6/5` members have 32×32 little-endian tile attributes at byte 20. Derive offsets from the headers for other maps. The local prototype treated `0x0000` and `0x0400` as ordinary ground, `0x0002` as grass and `0x803B` as a south ledge. Check other behaviours separately.
+
+Generate directed paths independently between the New Bark and Cherrygrove sides and the Route 46 gate. Prefer ordinary ground, penalize grass, exclude fixed obstacles and represent valid ledges as directed two-tile moves with a walkable landing. Keep transient blockers and landing checks in the live game. Replace the hardcoded shortcut, rejoin distance and spawn assumptions together. A NARC for per-map paths is proposed. No path archive, loader or general generator exists yet. Check how long route data must live across menus, battles, saving and field reloads before choosing where to cache it.
+
+**Space budget.** At this baseline `build/output.bin` uses 46,960 bytes starting at `0x023D3060`, leaving **5,936 bytes** before reserved data at `0x023DFF00` in overlay 129. `build/output_field.bin` uses 55,130 bytes from `0x023C2400`, leaving **13,478 bytes** before `0x023D3000` in overlay 131. Compare before and after each build. Check the full allocated sections, including data and BSS. The linker’s `_end` alone missed trailing data in this build. Run `scripts/dev/verify_resident_layout.py` against the packed ROM.
+
+**Verification.** This workstation has ignored, optional helpers `scripts/local/_native_jump.py` and `scripts/local/_test_ledge.py`. Run from the repo root with `python -m scripts.local._native_jump` and `python -m scripts.local._test_ledge` on the matching build. The first runs native jump code with field services stubbed. The second runs compiled callbacks with simulated collisions and timing. Four 10,000-frame runs reached both ends with all six pairs, including blocked landings and corner swaps. These tests assume the current path and event layout. They do not verify rendering, real field timing or save/reload behaviour. The user handles emulator playtesting.
 
 ## Badge gate blocks (field scripting)
 
