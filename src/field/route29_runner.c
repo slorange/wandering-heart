@@ -34,6 +34,38 @@ static const u8 sRight[] = {EAST, WEST, NORTH, SOUTH};
 enum { WIDTH = 7, CENTER = 24, MAX_STEPS = 8, FIRST_ID = 13, RUNNERS = 6 };
 enum { AIM, WESTBOUND, WAIT_FRAMES, BLOCKED, COUNT, STEPS, TRAINER_DONE = STEPS + MAX_STEPS };
 
+// Overworld sprites a runner can roll. Keep to the standard 6,760-byte person
+// format in a/0/8/1. Must hold more entries than there are runners.
+static const u16 sTrainerSprites[] = {
+    146, // Schoolboy
+    220, // Sage
+    227, // Firebreather
+    317, // Youngster
+    318, // Bug Catcher
+    319, // Girl, brown hair
+    320, // Girl, blonde pigtails
+    321, // Girl, short hair
+    322, // Man, brown hair
+    323, // Man, blond hair
+    324, // Man, spiky hair
+    325, // Woman, ponytail
+    326, // Woman, long hair
+    327, // Woman, hair in a bun
+    328, // Middle-aged man
+    332, // Big man
+    333, // Hiker
+    338, // Scientist
+    341, // Gentleman
+    344, // Black Belt
+    345, // Camper
+    346, // Picnicker
+    347, // Fisherman
+    348, // Sailor
+    351, // Psychic
+    377, // Maniac
+    378, // Juggler
+};
+
 static BOOL IsRunner(const LocalMapObject *obj)
 {
     return obj->unkC == MAP_R29 && obj->id >= FIRST_ID
@@ -54,6 +86,17 @@ static void PathTile(int distance, int *x, int *z)
         *z += *z < sPath[i-1].z ? left : -left;
 }
 
+static BOOL SpriteTaken(LocalMapObject *obj, int gfxId)
+{
+    for (int id = FIRST_ID; id < FIRST_ID + RUNNERS; id++) {
+        // Runners that have not been created yet are simply not found.
+        LocalMapObject *other = GetMapObjectByID((void *)obj->unkB4, id);
+        if (other && other != obj && IsRunner(other) && other->gfxId == gfxId)
+            return TRUE;
+    }
+    return FALSE;
+}
+
 void Route29Runner_Init(LocalMapObject *obj)
 {
     // Choose once on creation. The game preserves gfxId on a saved map object.
@@ -70,8 +113,10 @@ void Route29Runner_Init(LocalMapObject *obj)
 
     u8 *state = obj->unkD8;
     u16 roll = gf_rand();
-    if (obj->param[0] && (roll & 1))
-        obj->gfxId = obj->param[0];
+    unsigned sprite = (gf_rand() * NELEMS(sTrainerSprites)) >> 16;
+    while (SpriteTaken(obj, sTrainerSprites[sprite]))
+        sprite = (sprite + 1) % NELEMS(sTrainerSprites);
+    obj->gfxId = sTrainerSprites[sprite];
     for (unsigned i = 0; i < NELEMS(sPath); i++) {
         if (sPath[i].x == obj->xCurr && sPath[i].z == obj->yCurr) {
             state[AIM] = sPath[i].distance;
