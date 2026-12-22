@@ -9,31 +9,31 @@
     lockall
     faceplayer
     compare VAR_SPECIAL_LAST_TALKED, 14
-    goto_if_eq _grass
+    goto_if_eq _laps
     compare VAR_SPECIAL_LAST_TALKED, 15
     goto_if_eq _race
     compare VAR_SPECIAL_LAST_TALKED, 16
-    goto_if_eq _gate
+    goto_if_eq _rare
     compare VAR_SPECIAL_LAST_TALKED, 17
-    goto_if_eq _trees
+    goto_if_eq _soaked
     compare VAR_SPECIAL_LAST_TALKED, 18
-    goto_if_eq _laps
+    goto_if_eq _rustle
     npc_msg 19
-    goto _done
-_grass:
-    npc_msg 20
     goto _done
 _race:
     npc_msg 21
     goto _done
-_gate:
-    npc_msg 22
-    goto _done
-_trees:
-    npc_msg 23
-    goto _done
 _laps:
     npc_msg 24
+    goto _done
+_rare:
+    npc_msg 25
+    goto _done
+_soaked:
+    npc_msg 26
+    goto _done
+_rustle:
+    npc_msg 27
 _done:
     wait_button_or_walk_away
     closemsg

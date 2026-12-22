@@ -1,4 +1,4 @@
-"""Append six Route 29 trainer pairs without renumbering the original events."""
+"""Replace Route 29's original NPCs with living trainers, keeping the IDs of its trees and item."""
 from pathlib import Path
 import struct
 import subprocess
@@ -10,15 +10,30 @@ from append_scr_seq_script import append_preserving_layout
 from patch_zone_event_r32pc_rod_guru import parse_zone_event
 from patch_r32_outdoor_rod_guru import write_events
 
-# East to west. Alternate directions so three pairs approach one another.
+# Original NPCs to remove, as object ID to expected sprite. Lyra or Ethan (6)
+# and Marill (7) only appear in the catching tutorial.
+VANILLA_NPCS = {0: 317, 1: 332, 2: 322, 3: 326, 6: 102, 7: 1032, 10: 326}
+# Leftover tutorial trigger. The open-world intro skips the errand that arms it,
+# but its script needs objects 6 and 7, so remove it along with them.
+TUTORIAL_SCRIPT = 2
+
+# IDs run in this order from FIRST_ID, then each trainer's Pokemon follows in
+# the same order. Keep the counts in step with src/field/route29_runner.c.
 # The sprite is a placeholder until Route29Runner_Init rolls one.
+FIRST_ID = 13
+# Spread along the path, alternating direction so that pairs meet.
 RUNNERS = [
     (665, 398, 2, 318),
-    (652, 409, 0, 320),
-    (633, 402, 3, 345),
-    (626, 398, 3, 319),
-    (604, 391, 1, 317),
     (582, 400, 3, 346),
+    (633, 402, 3, 345),
+]
+
+# Start inside a grass patch, with grass behind for the Pokemon. The facing
+# sets the axis they run along.
+SEARCHERS = [
+    (656, 404, 3, 323),
+    (645, 400, 1, 347),
+    (597, 398, 2, 338),
 ]
 
 # Valid map-event placeholder until Route29Runner_Init rolls a species.
@@ -36,25 +51,36 @@ def main(mode, directory):
     elif mode == "events":
         path = directory / "2_030"
         bgs, objects, warps, coords = parse_zone_event(path.read_bytes())
+        found = {}
+        for obj in objects:
+            object_id, sprite = struct.unpack_from("<2H", obj)
+            if object_id in VANILLA_NPCS:
+                found[object_id] = sprite
+        if found != VANILLA_NPCS:
+            raise ValueError(f"Route 29 NPCs do not match: {found}")
+        objects = [obj for obj in objects if struct.unpack_from("<H", obj)[0] not in VANILLA_NPCS]
+        if len(coords) != 16 or struct.unpack_from("<H", coords)[0] != TUTORIAL_SCRIPT:
+            raise ValueError("Route 29 tutorial trigger does not match")
+        coords = b""
+
         ids = {struct.unpack_from("<H", obj)[0] for obj in objects}
         occupied = {struct.unpack_from("<HH", obj, 24) for obj in objects}
-        for index, (x, z, facing, sprite) in enumerate(RUNNERS):
-            if 13 + index in ids or (x, z) in occupied:
-                raise ValueError(f"Route 29 runner {index} conflicts with another event")
+
+        def add(object_id, sprite, script, facing, x, z):
+            if object_id in ids or (x, z) in occupied:
+                raise ValueError(f"Route 29 object {object_id} conflicts with another event")
+            ids.add(object_id)
             occupied.add((x, z))
-            # Unbounded ranges allow the full route. All six use the same local talk script.
-            objects.append(struct.pack("<14Hi", 13 + index, sprite, 1, 0, 0, 10, facing,
+            # Unbounded ranges allow the full route.
+            objects.append(struct.pack("<14Hi", object_id, sprite, 1, 0, 0, script, facing,
                                        0, 0, 0, 0xffff, 0xffff, x, z, 0))
-        # Keep the six existing runner IDs. Partner IDs follow in the same order.
-        for index, (x, z, facing, _) in enumerate(RUNNERS):
+
+        trainers = RUNNERS + SEARCHERS
+        for index, (x, z, facing, sprite) in enumerate(trainers):
+            add(FIRST_ID + index, sprite, 10, facing, x, z)
+        for index, (x, z, facing, _) in enumerate(trainers):
             dx, dz = DELTAS[facing]
-            x, z = x - dx, z - dz
-            partner_id = 13 + len(RUNNERS) + index
-            if partner_id in ids or (x, z) in occupied:
-                raise ValueError(f"Route 29 partner {index} conflicts with another event")
-            occupied.add((x, z))
-            objects.append(struct.pack("<14Hi", partner_id, MARILL, 1, 0, 0, 0,
-                                       facing, 0, 0, 0, 0xffff, 0xffff, x, z, 0))
+            add(FIRST_ID + len(trainers) + index, MARILL, 0, facing, x - dx, z - dz)
         write_events(path, bgs, objects, warps, coords)
     else:
         raise ValueError(mode)
