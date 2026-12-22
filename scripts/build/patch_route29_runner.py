@@ -18,7 +18,7 @@ VANILLA_NPCS = {0: 317, 1: 332, 2: 322, 3: 326, 6: 102, 7: 1032, 10: 326}
 TUTORIAL_SCRIPT = 2
 
 # IDs run in this order from FIRST_ID, then each trainer's Pokemon follows in
-# the same order. Keep the counts in step with src/field/route29_runner.c.
+# the same order, then the wild opponents. Keep the counts in step with src/field/route29_runner.c.
 # The sprite is a placeholder until Route29Runner_Init rolls one.
 FIRST_ID = 13
 # Spread along the path, alternating direction so that pairs meet.
@@ -34,6 +34,18 @@ SEARCHERS = [
     (656, 404, 3, 323),
     (645, 400, 1, 347),
     (597, 398, 2, 338),
+]
+
+# Stand in the grass with two more grass tiles ahead, for the Pokemon and then
+# the wild one it is battling.
+WILD_BATTLES = [
+    (632, 396, 3, 321),
+]
+# Pairs of trainers facing each other, with two grass tiles between them for
+# their Pokemon.
+DUELISTS = [
+    (607, 394, 3, 341),
+    (610, 394, 2, 348),
 ]
 
 # Valid map-event placeholder until Route29Runner_Init rolls a species.
@@ -75,12 +87,17 @@ def main(mode, directory):
             objects.append(struct.pack("<14Hi", object_id, sprite, 1, 0, 0, script, facing,
                                        0, 0, 0, 0xffff, 0xffff, x, z, 0))
 
-        trainers = RUNNERS + SEARCHERS
+        trainers = RUNNERS + SEARCHERS + WILD_BATTLES + DUELISTS
         for index, (x, z, facing, sprite) in enumerate(trainers):
             add(FIRST_ID + index, sprite, 10, facing, x, z)
         for index, (x, z, facing, _) in enumerate(trainers):
             dx, dz = DELTAS[facing]
+            if index >= len(RUNNERS) + len(SEARCHERS):
+                dx, dz = -dx, -dz
             add(FIRST_ID + len(trainers) + index, MARILL, 0, facing, x - dx, z - dz)
+        for index, (x, z, facing, _) in enumerate(WILD_BATTLES):
+            dx, dz = DELTAS[facing]
+            add(FIRST_ID + 2 * len(trainers) + index, MARILL, 0, facing ^ 1, x + 2 * dx, z + 2 * dz)
         write_events(path, bgs, objects, warps, coords)
     else:
         raise ValueError(mode)

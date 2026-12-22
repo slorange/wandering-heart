@@ -7,6 +7,13 @@
 .create "build/route29_runner.bin", 0
     play_se SEQ_SE_DP_SELECT
     lockall
+    // Trainers in a battle keep their eyes on it.
+    compare VAR_SPECIAL_LAST_TALKED, 19
+    goto_if_eq _almost
+    compare VAR_SPECIAL_LAST_TALKED, 20
+    goto_if_eq _onemore
+    compare VAR_SPECIAL_LAST_TALKED, 21
+    goto_if_eq _winning
     faceplayer
     compare VAR_SPECIAL_LAST_TALKED, 14
     goto_if_eq _laps
@@ -34,6 +41,15 @@ _soaked:
     goto _done
 _rustle:
     npc_msg 27
+    goto _done
+_almost:
+    npc_msg 28
+    goto _done
+_onemore:
+    npc_msg 29
+    goto _done
+_winning:
+    npc_msg 30
 _done:
     wait_button_or_walk_away
     closemsg

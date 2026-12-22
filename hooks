@@ -695,6 +695,11 @@ arm9 PartyMenu_ItemUseFunc_ReuseItem_hook 0208138C 3
 
 arm9 BufferItemNameWithIndefArticle 0200C100 3
 arm9 BufferItemNamePlural 0200C134 3
+# Allow shiny Pokemon in living trainer scenes.
+0001 FieldPokemon_IsShiny 0220553C 3
+# Enlarge the sprite pool shared by field effects such as grass rustles.
+0001 FieldEffects_InitLarge 021E64D4 bl
+
 arm9 ApricornTree_HasFruit 02055708 2
 arm9 ApricornTree_GetType 020557A0 2
 arm9 ApricornTree_GetApricorn 020557C0 2

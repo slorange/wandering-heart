@@ -11,6 +11,9 @@ u32 LONG_CALL Runner_CheckTile(LocalMapObject *obj, int x, int height, int z, in
 void LONG_CALL Runner_StartMovement(LocalMapObject *obj, int command);
 BOOL LONG_CALL Runner_TickMovement(LocalMapObject *obj);
 FieldSystem *LONG_CALL Runner_GetFieldSystem(LocalMapObject *obj);
+// Resident code. Without LONG_CALL the linker emits a broken ARM veneer.
+void LONG_CALL CacheWildLevelCapFromFieldSystem(FieldSystem *fsys);
+struct PartyPokemon *LONG_CALL CreateEcologyWildMon(u32 encounterType, u32 rodType, u32 ivs);
 
 // Distance along the two-way walking route. Westbound runners can take
 // the one-way shortcut below and rejoin at distance 125.
@@ -39,9 +42,28 @@ enum { AIM, WESTBOUND, WAIT_FRAMES, BLOCKED, COUNT, STEPS, TRAINER_DONE = STEPS 
 // bytes for a direction, the steps left before turning and the patrol length.
 enum { SEARCH_DIR = AIM, SEARCH_LEFT = WESTBOUND, SEARCH_LENGTH = BLOCKED, TILE_GRASS = 2 };
 
-// Runners come first, then searchers, then every trainer's Pokemon in the
-// same order. Keep in step with scripts/build/patch_route29_runner.py.
-enum { FIRST_ID = 13, RUNNERS = 3, SEARCHERS = 3, TRAINERS = RUNNERS + SEARCHERS };
+// Trainers in a battle stand still and animate both Pokemon.
+enum { FOE_TURN = AIM, LUNGE_FRAME = WESTBOUND, PIXEL = 0x1000 };
+
+// Runners come first, then searchers and fighters, then every trainer's
+// Pokemon in the same order, then the wild opponents. Fighters are the wild
+// battlers followed by pairs of duelists. Keep in step
+// with scripts/build/patch_route29_runner.py.
+enum {
+    FIRST_ID = 13,
+    RUNNERS = 3,
+    SEARCHERS = 3,
+    WILD_BATTLES = 1,
+    DUELISTS = 2,
+    FIRST_FIGHTER = FIRST_ID + RUNNERS + SEARCHERS,
+    FIRST_DUELIST = FIRST_FIGHTER + WILD_BATTLES,
+    TRAINERS = RUNNERS + SEARCHERS + WILD_BATTLES + DUELISTS,
+    FIRST_WILD = FIRST_ID + 2 * TRAINERS,
+};
+
+// Pixels towards the opponent on each frame, for the attacker and its target.
+static const s8 sLunge[] = {1, 3, 6, 6, 4, 3, 2, 1, 0};
+static const s8 sRecoil[] = {0, 0, -1, -3, -3, -2, -1, -1, 0};
 
 // Overworld sprites a runner can roll. Keep to the standard 6,760-byte person
 // format in a/0/8/1. Must hold more entries than TRAINERS.
@@ -83,7 +105,26 @@ static BOOL IsTrainer(const LocalMapObject *obj)
 
 static BOOL IsSearcher(const LocalMapObject *obj)
 {
-    return obj->id >= FIRST_ID + RUNNERS;
+    return obj->id >= FIRST_ID + RUNNERS && obj->id < FIRST_FIGHTER;
+}
+
+static BOOL IsFighter(const LocalMapObject *obj)
+{
+    return obj->id >= FIRST_FIGHTER;
+}
+
+static BOOL IsPokemon(const LocalMapObject *obj)
+{
+    return obj->unkC == MAP_R29 && obj->id >= FIRST_ID + TRAINERS
+        && obj->id < FIRST_WILD + WILD_BATTLES && obj->scriptId == 0;
+}
+
+// Replaces the native check, which only allows the player's follower and the
+// two Day Care Pokemon to be shiny.
+BOOL FieldPokemon_IsShiny(LocalMapObject *obj)
+{
+    return (obj->id == 0xFD || obj->id == 0xFA || obj->id == 0xFB || IsPokemon(obj))
+        && (obj->param[2] & 1);
 }
 
 static void PathTile(int distance, int *x, int *z)
@@ -111,15 +152,41 @@ static BOOL SpriteTaken(LocalMapObject *obj, int gfxId)
     return FALSE;
 }
 
+static unsigned RollCompanion(void)
+{
+    unsigned slot = (gf_rand() * (SPECIES_ARCEUS + NELEMS(sWanderingDexExtras))) >> 16;
+    return slot < SPECIES_ARCEUS ? slot + 1 : sWanderingDexExtras[slot - SPECIES_ARCEUS];
+}
+
+// Roll a wild Pokemon exactly as a grass encounter on this map would, then keep
+// only its sprite and whether it is shiny. This never returns a roamer.
+static void RollWild(LocalMapObject *obj)
+{
+    // Refresh the level cap, which can be left over from the previous map.
+    CacheWildLevelCapFromFieldSystem(Runner_GetFieldSystem(obj));
+    struct PartyPokemon *mon = CreateEcologyWildMon(0, 255, 32);
+    if (!mon) {
+        obj->gfxId = MON_OVERWORLD_TAG_START + RollCompanion();
+        return;
+    }
+    obj->gfxId = get_mon_ow_tag(GetMonData(mon, MON_DATA_SPECIES, NULL), GetMonData(mon, MON_DATA_FORM, NULL),
+        GetMonData(mon, MON_DATA_GENDER, NULL) == POKEMON_GENDER_FEMALE);
+    obj->param[2] = MonIsShiny(mon) != 0;
+    sys_FreeMemoryEz(mon);
+}
+
 void Route29Runner_Init(LocalMapObject *obj)
 {
     // Choose once on creation. The game preserves gfxId on a saved map object.
     // Base forms already have entries in the field's expanded graphics table.
-    if (obj->unkC == MAP_R29 && obj->id >= FIRST_ID + TRAINERS
-        && obj->id < FIRST_ID + 2 * TRAINERS && obj->scriptId == 0) {
-        unsigned slot = (gf_rand() * (SPECIES_ARCEUS + NELEMS(sWanderingDexExtras))) >> 16;
-        unsigned species = slot < SPECIES_ARCEUS ? slot + 1 : sWanderingDexExtras[slot - SPECIES_ARCEUS];
-        obj->gfxId = MON_OVERWORLD_TAG_START + species;
+    if (IsPokemon(obj)) {
+        if (obj->id >= FIRST_WILD) {
+            RollWild(obj);
+            return;
+        }
+        obj->gfxId = MON_OVERWORLD_TAG_START + RollCompanion();
+        // One in 64 of the trainers' Pokemon are shiny.
+        obj->param[2] = gf_rand() < 0x10000 / 64;
         return;
     }
     if (!IsTrainer(obj))
@@ -132,6 +199,11 @@ void Route29Runner_Init(LocalMapObject *obj)
         sprite = (sprite + 1) % NELEMS(sTrainerSprites);
     obj->gfxId = sTrainerSprites[sprite];
     state[WAIT_FRAMES] = 20 + (roll & 15);
+    if (IsFighter(obj)) {
+        state[FOE_TURN] = roll >> 15;
+        state[LUNGE_FRAME] = 0;
+        return;
+    }
     if (IsSearcher(obj)) {
         state[SEARCH_DIR] = obj->facingInit;
         state[SEARCH_LENGTH] = state[SEARCH_LEFT] = 3 + ((roll >> 4) & 3);
@@ -274,10 +346,56 @@ static void SearchGrass(LocalMapObject *obj)
     state[WAIT_FRAMES] = 4 + obj->id - FIRST_ID;
 }
 
+// Only a drawing offset changes, so each Pokemon keeps its tile. The native
+// hop would play the ledge-jump sound on every attack. Use the second offset
+// because the game clears faceVec on a standing Pokemon every frame.
+static void Nudge(LocalMapObject *mon, int dir, int pixels)
+{
+    mon->unk88[0] = sDX[dir] * pixels * PIXEL;
+    mon->unk88[2] = sDZ[dir] * pixels * PIXEL;
+}
+
+// Take turns attacking. The battle lasts for the whole visit.
+static void Fight(LocalMapObject *obj)
+{
+    u8 *state = obj->unkD8;
+    int foeId = obj->id - FIRST_FIGHTER + FIRST_WILD;
+    if (obj->id >= FIRST_DUELIST) {
+        // The first duelist of each pair runs the battle for both.
+        if ((obj->id - FIRST_DUELIST) & 1)
+            return;
+        foeId = obj->id + 1 + TRAINERS;
+    }
+    LocalMapObject *mon = Partner(obj);
+    LocalMapObject *foe = GetMapObjectByID((void *)obj->unkB4, foeId);
+    if (!mon || !foe || foe->unkC != MAP_R29)
+        return;
+    if (state[WAIT_FRAMES]) {
+        state[WAIT_FRAMES]--;
+        return;
+    }
+    int frame = state[LUNGE_FRAME];
+    if (frame >= (int)NELEMS(sLunge))
+        frame = 0;
+    int dir = obj->facingInit & 3;
+    Nudge(mon, dir, state[FOE_TURN] ? sRecoil[frame] : sLunge[frame]);
+    Nudge(foe, dir ^ 1, state[FOE_TURN] ? sLunge[frame] : sRecoil[frame]);
+    if (++frame == NELEMS(sLunge)) {
+        frame = 0;
+        state[FOE_TURN] ^= 1;
+        state[WAIT_FRAMES] = 24 + (gf_rand() & 31);
+    }
+    state[LUNGE_FRAME] = frame;
+}
+
 void Route29Runner_Update(LocalMapObject *obj)
 {
     if (!IsTrainer(obj))
         return;
+    if (IsFighter(obj)) {
+        Fight(obj);
+        return;
+    }
 
     u8 *state = obj->unkD8;
     if (obj->flags & MAPOBJECTFLAG_SINGLE_MOVEMENT) {
