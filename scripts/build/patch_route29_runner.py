@@ -9,6 +9,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 from append_scr_seq_script import append_preserving_layout
 from patch_zone_event_r32pc_rod_guru import parse_zone_event
 from patch_r32_outdoor_rod_guru import write_events
+from gen_living_trainer_spots import check_events
 
 # Original NPCs to remove, as object ID to expected sprite. Lyra or Ethan (6)
 # and Marill (7) only appear in the catching tutorial.
@@ -19,8 +20,8 @@ TUTORIAL_SCRIPT = 2
 
 # The game creates the living trainers itself as the player explores, so they
 # are not in the event list. See src/field/route29_runner.c.
-TALK_SCRIPT = 10
-BATTLE_SCRIPT = 11
+# Each line of their dialogue is a script.
+SCRIPTS = range(10, 36)
 
 
 def main(mode, directory):
@@ -29,8 +30,8 @@ def main(mode, directory):
                        cwd=ROOT, check=True)
         path = directory / "2_225"
         data = path.read_bytes()
-        for script, name in ((TALK_SCRIPT, "runner"), (BATTLE_SCRIPT, "battle")):
-            body = (ROOT / f"build/route29_{name}.bin").read_bytes()
+        for script in SCRIPTS:
+            body = (ROOT / f"build/route29_line_{script}.bin").read_bytes()
             data = append_preserving_layout(data, body, script - 1)
         path.write_bytes(data)
     elif mode == "events":
@@ -48,6 +49,7 @@ def main(mode, directory):
             raise ValueError("Route 29 tutorial trigger does not match")
         coords = b""
         write_events(path, bgs, objects, warps, coords)
+        check_events(path.read_bytes())
     else:
         raise ValueError(mode)
 

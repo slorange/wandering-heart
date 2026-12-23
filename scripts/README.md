@@ -32,6 +32,7 @@ Python helpers for hg-engine. See `.cursor/rules/agents.mdc` § **Scripts layout
 | `rod_guru_patch_checks.py` | imported by rod guru patcher + verify script |
 | `gen_wild_level_caps.py` | `narcs.mk` → `src/field/wild_level_caps_data.c` |
 | `gen_ecology_compatibility.py` | `data/codetables.mk` → `build/ecology/ecology_compat.bin` (NARC **9_19**) + host tables under `tools/source/ecologygen/` |
+| `gen_living_trainer_spots.py` | `narcs.mk` → `include/constants/generated/living_trainer_spots.h`; `patch_route29_runner.py` checks it against the final events |
 | `gen_wild_species_held_items.py` | `narcs.mk` → `src/field/wild_species_held_items.c` |
 | `patch_level_up_evo_addrs.py` | `Makefile`, `make.py` — patch field **data** pointers into overlay 129 `build/output.bin` (evo tables, wild caps, wild held-item tables) |
 | `gen_synthetic_evo_edges.py` | `narcs.mk` → `src/field/synthetic_evo_edges_data.c` |

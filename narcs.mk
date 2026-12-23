@@ -224,6 +224,12 @@ WILD_LEVEL_CAPS_INPUTS := scripts/dev/Route\ Levels/location_distances.txt scrip
 $(WILD_LEVEL_CAPS_C) $(WILD_LEVEL_CAPS_H): $(WILD_LEVEL_CAPS_INPUTS) $(WILD_LEVEL_CAPS_SCRIPT)
 	$(PYTHON) $(WILD_LEVEL_CAPS_SCRIPT)
 
+LIVING_TRAINER_SPOTS_H := include/constants/generated/living_trainer_spots.h
+LIVING_TRAINER_SPOTS_SCRIPT := scripts/build/gen_living_trainer_spots.py
+
+$(LIVING_TRAINER_SPOTS_H): $(LIVING_TRAINER_SPOTS_SCRIPT) scripts/build/patch_apricorn_trees.py data/Headbutt.c src/field/route29_runner.c | $(VENV_ACTIVATE)
+	$(PYTHON) $(LIVING_TRAINER_SPOTS_SCRIPT)
+
 WILD_SPECIES_HELD_C := src/field/wild_species_held_items.c
 WILD_SPECIES_HELD_H := include/constants/generated/wild_species_held_items.h
 WILD_SPECIES_HELD_SCRIPT := scripts/build/gen_wild_species_held_items.py

@@ -19,7 +19,9 @@ u8 LONG_CALL MapHeader_GetWildEncounterBank(u32 mapId);
 // Resident code. Without LONG_CALL the linker emits a broken ARM veneer.
 #define ENCOUNTER_OVERLAY_CALL LONG_CALL
 #include "encounter_overlay.h"
+#include "encounter.h"
 #include "constants/generated/ecology_compat.h"
+#include "constants/generated/living_trainer_spots.h"
 #include "script.h"
 
 // One entry of a map's event list.
@@ -64,8 +66,8 @@ enum { AIM, WESTBOUND, WAIT_FRAMES, BLOCKED, COUNT, STEPS, TRAINER_DONE = STEPS 
 enum { SEARCH_DIR = AIM, SEARCH_LEFT = WESTBOUND, SEARCH_LENGTH = BLOCKED, TILE_GRASS = 2 };
 enum { SEARCH_SHIFTING = 0x10, SHORTEST_LINE = 3 };
 
-// Whether the map has grass Pokemon, in the roster's GRASS.
-enum { GRASS_UNKNOWN, GRASS_YES, GRASS_NO };
+// Which wild Pokemon the map has, in the roster's ENCOUNTERS.
+enum { ENCOUNTERS_KNOWN = 1, ENCOUNTERS_GRASS = 2, ENCOUNTERS_HEADBUTT = 4 };
 
 // Distances in tiles from the player. The camera shows about 9 tiles to each
 // side, 9 north and 7 south, and a tall Pokemon can reach in from further
@@ -81,43 +83,52 @@ enum { FORGET_FRAMES = 3 * 60 * 30 };
 
 // Trainers in a battle stand still and animate both Pokemon. PHASE_LEFT counts
 // the steps until a searcher looks for a battle, then the attacks until it ends.
-enum { PHASE_LEFT = STEPS + 1, FOE_TURN, LUNGE_FRAME, FIGHT_DIR, PIXEL = 0x1000 };
+// While FALLING counts down, the wild Pokemon is still dropping out of a tree.
+enum { PHASE_LEFT = STEPS + 1, FOE_TURN, LUNGE_FRAME, FIGHT_DIR, FALLING, PIXEL = 0x1000 };
 
-// The script a trainer runs when talked to. It also marks who is in a battle.
-enum { SCRIPT_TALK = 10, SCRIPT_BATTLE = 11 };
+// Headbutters stand still. Their first state byte is the direction from their
+// Pokemon to the tree. PHASE_LEFT counts the hits until a wild one drops out.
+enum { TREE_DIR = AIM, HITS_PER_DROP = 2, FALL_FRAMES = 10 };
+
+// The script a trainer runs when talked to. Each is one line of dialogue, and
+// the range it is in says what the trainer is doing. Searchers and headbutters
+// switch to the line LINES further on for a wild battle. Keep these in step
+// with scr_seq_route29_runner.s.
+enum {
+    LINES = 4,
+    SCRIPT_RUNNER = 10,
+    SCRIPT_SEARCH = 16,
+    SCRIPT_SEARCH_BATTLE = SCRIPT_SEARCH + LINES,
+    SCRIPT_DUEL = SCRIPT_SEARCH_BATTLE + LINES,
+    SCRIPT_HEADBUTT = SCRIPT_DUEL + LINES,
+    SCRIPT_HEADBUTT_BATTLE = SCRIPT_HEADBUTT + LINES,
+    SCRIPT_END = SCRIPT_HEADBUTT_BATTLE + LINES,
+};
+
+// Saved with every character, in param[1]. Raise it after changing the IDs or
+// scripts. A continued game then replaces characters from an older version.
+enum { LAYOUT = 1 };
 
 // Nobody is in the map's event list. ManageTrainers creates everyone near the
-// player. Runners are only passing through. The others each have a record in
-// gLivingTrainers, so the player finds them again.
-// Runners come first, then searchers and pairs of duelists, then every
-// trainer's Pokemon in the same order, then the searchers' wild opponents.
+// player. Runners are only passing through. The regulars, who are searchers,
+// duelists or headbutters, each have a record in gLivingTrainers, so the player finds them again.
+// Runners come first, then the regulars, then every trainer's Pokemon in the
+// same order, then the regulars' wild opponents. Two duelists have
+// neighbouring IDs, and the first one is an even number of IDs from FIRST_REGULAR.
 enum {
     FIRST_ID = 13,
     RUNNERS = 6,
     // The most runners at once. Each ID has its own line of dialogue.
     RUNNERS_SHOWN = 3,
-    SEARCHERS = 4,
-    DUELISTS = 2,
-    FIRST_SEARCHER = FIRST_ID + RUNNERS,
-    FIRST_DUELIST = FIRST_SEARCHER + SEARCHERS,
-    TRAINERS = RUNNERS + SEARCHERS + DUELISTS,
+    REGULARS = LIVING_TRAINERS_MAX,
+    FIRST_REGULAR = FIRST_ID + RUNNERS,
+    TRAINERS = RUNNERS + REGULARS,
     FIRST_WILD = FIRST_ID + 2 * TRAINERS,
 };
-_Static_assert(SEARCHERS + DUELISTS <= LIVING_TRAINERS_MAX, "too many living trainers");
+_Static_assert(SCRIPT_RUNNER + RUNNERS == SCRIPT_SEARCH, "each runner needs a line");
 
-typedef struct { u16 x, z, facing; } Post;
-
-// Start inside a grass patch, with grass behind for the Pokemon. The facing
-// sets the first line they run along. They switch lines from there and can end
-// up anywhere in the patch. They stop now and then to battle a wild Pokemon, so
-// leave at least three grass tiles in a row.
-static const Post sSearchers[SEARCHERS] = {
-    {656, 404, EAST}, {645, 400, SOUTH}, {597, 398, WEST}, {633, 396, EAST},
-};
-
-// The first trainer of each pair. Three more tiles along the facing are their
-// Pokemon, the opponent's Pokemon and the opponent.
-static const Post sDuels[DUELISTS / 2] = {{607, 394, EAST}};
+// Duelists and headbutters keep this far from each other, on one axis.
+enum { SPREAD = 12 };
 
 // Character graphics slots to use at most, out of 29. Harvesting an Apricorn
 // tree needs two more.
@@ -137,6 +148,8 @@ extern TextureBlock *gFreeTextures;
 // Pixels towards the opponent on each frame, for the attacker and its target.
 static const s8 sLunge[] = {1, 3, 6, 6, 4, 3, 2, 1, 0};
 static const s8 sRecoil[] = {0, 0, -1, -3, -3, -2, -1, -1, 0};
+// Towards the tree, after a short run-up.
+static const s8 sHeadbutt[] = {-1, -2, -3, -4, -4, 2, 8, 7, 4, 2, 1, 0};
 
 // Overworld sprites a runner can roll. Keep to the standard 6,760-byte person
 // format in a/0/8/1. Must hold more entries than TRAINERS.
@@ -172,24 +185,36 @@ static const u16 sTrainerSprites[] = {
 
 static BOOL IsTrainer(const LocalMapObject *obj)
 {
-    return obj->unkC == MAP_R29 && obj->id >= FIRST_ID
-        && obj->id < FIRST_ID + TRAINERS && (obj->scriptId == SCRIPT_TALK || obj->scriptId == SCRIPT_BATTLE);
+    if (obj->unkC != MAP_R29 || obj->id < FIRST_ID || obj->id >= FIRST_ID + TRAINERS)
+        return FALSE;
+    return obj->id < FIRST_REGULAR ? obj->scriptId >= SCRIPT_RUNNER && obj->scriptId < SCRIPT_SEARCH
+        : obj->scriptId >= SCRIPT_SEARCH && obj->scriptId < SCRIPT_END;
 }
 
-static BOOL IsSearcher(const LocalMapObject *obj)
+static BOOL IsSearcher(int script)
 {
-    return obj->id >= FIRST_SEARCHER && obj->id < FIRST_DUELIST;
+    return script >= SCRIPT_SEARCH && script < SCRIPT_DUEL;
 }
 
-static BOOL IsDuelist(const LocalMapObject *obj)
+static BOOL IsDuelist(int script)
 {
-    return obj->id >= FIRST_DUELIST;
+    return script >= SCRIPT_DUEL && script < SCRIPT_HEADBUTT;
+}
+
+static BOOL IsHeadbutter(int script)
+{
+    return script >= SCRIPT_HEADBUTT;
+}
+
+static BOOL IsInWildBattle(int script)
+{
+    return (script >= SCRIPT_SEARCH_BATTLE && script < SCRIPT_DUEL) || script >= SCRIPT_HEADBUTT_BATTLE;
 }
 
 static BOOL IsPokemon(const LocalMapObject *obj)
 {
     return obj->unkC == MAP_R29 && obj->id >= FIRST_ID + TRAINERS
-        && obj->id < FIRST_WILD + SEARCHERS && obj->scriptId == 0;
+        && obj->id < FIRST_WILD + REGULARS && obj->scriptId == 0;
 }
 
 // Replaces the native check, which only allows the player's follower and the
@@ -216,7 +241,7 @@ static void PathTile(int distance, int *x, int *z)
 
 static LivingTrainer *Record(int id)
 {
-    return &gLivingTrainers.trainers[id - FIRST_SEARCHER];
+    return &gLivingTrainers.trainers[id - FIRST_REGULAR];
 }
 
 // Pick a trainer sprite that nobody else on the route has.
@@ -224,8 +249,8 @@ static u16 RollSprite(void *manager)
 {
     unsigned sprite = (gf_rand() * NELEMS(sTrainerSprites)) >> 16;
     for (int id = FIRST_ID; id < FIRST_ID + TRAINERS; id++) {
-        LocalMapObject *runner = id < FIRST_SEARCHER ? GetMapObjectByID(manager, id) : NULL;
-        int taken = id >= FIRST_SEARCHER ? Record(id)->gfxId : runner ? runner->gfxId : 0;
+        LocalMapObject *runner = id < FIRST_REGULAR ? GetMapObjectByID(manager, id) : NULL;
+        int taken = id >= FIRST_REGULAR ? Record(id)->gfxId : runner ? runner->gfxId : 0;
         if (taken == sTrainerSprites[sprite]) {
             // Check everyone again for the next sprite.
             sprite = (sprite + 1) % NELEMS(sTrainerSprites);
@@ -247,27 +272,28 @@ static u16 RollCompanion(void)
     return (MON_OVERWORLD_TAG_START + species) | (gf_rand() < 0x10000 / 64 ? LIVING_TRAINER_SHINY : 0);
 }
 
-// Whether the wild encounter generator has grass Pokemon for this map. Without
-// any it does not fail, but returns its placeholder species.
-static BOOL HasGrassPokemon(const struct EncounterOverlayApi *api, u32 mapId)
+// Whether the wild encounter generator has Pokemon for this map and method.
+// Without any it does not fail, but returns its placeholder species.
+static BOOL HasWildPokemon(const struct EncounterOverlayApi *api, u32 mapId, BOOL headbutt)
 {
-    return api->rollSpecies(MapHeader_GetWildEncounterBank(mapId), ECOLOGY_METHOD_LAND) != 0;
+    return api->rollSpecies(MapHeader_GetWildEncounterBank(mapId),
+        headbutt ? ECOLOGY_METHOD_HEADBUTT : ECOLOGY_METHOD_LAND) != 0;
 }
 
-// Roll a wild Pokemon exactly as a grass encounter on this map would, then keep
-// only its sprite and whether it is shiny. This never returns a roamer. Keep the
+// Roll a wild Pokemon exactly as an encounter on this map would, in the grass or
+// from a tree, then keep only its sprite and whether it is shiny. This never returns a roamer. Keep the
 // overlay open throughout, so that it only loads once.
-static BOOL RollWild(FieldSystem *fsys, ObjectEvent *event)
+static BOOL RollWild(FieldSystem *fsys, ObjectEvent *event, BOOL headbutt)
 {
     BOOL owned;
     struct PartyPokemon *mon = NULL;
     const struct EncounterOverlayApi *api = EncounterOverlay_Open(&owned);
     if (!api)
         return FALSE;
-    if (HasGrassPokemon(api, fsys->location->mapId)) {
+    if (HasWildPokemon(api, fsys->location->mapId, headbutt)) {
         // Refresh the level cap, which can be left over from the previous map.
         api->cacheCap(fsys);
-        mon = api->createWild(0, 255, 32);
+        mon = api->createWild(headbutt ? WILD_ENCOUNTERTYPE_HEADBUTT : WILD_ENCOUNTERTYPE_LAND, 255, 32);
     }
     EncounterOverlay_Close(owned);
     if (!mon)
@@ -279,28 +305,154 @@ static BOOL RollWild(FieldSystem *fsys, ObjectEvent *event)
     return TRUE;
 }
 
-// Roll a new person and their Pokemon for a searcher's or duelist's place.
-static void RollTrainer(void *manager, int id)
+static int Random(int count)
+{
+    return (gf_rand() * count) >> 16;
+}
+
+// Whether anyone is less than this far from a tile, on both axes.
+static BOOL IsAnyoneNear(int x, int z, int distance)
+{
+    for (int id = FIRST_REGULAR; id < FIRST_ID + TRAINERS; id++) {
+        const LivingTrainer *trainer = Record(id);
+        int dx = trainer->x - x, dz = trainer->z - z;
+        if (trainer->gfxId && dx > -distance && dx < distance && dz > -distance && dz < distance)
+            return TRUE;
+    }
+    return FALSE;
+}
+
+// Pick four tiles in a row inside an area. Set X and Z to the first one and
+// return the direction to the others.
+static int PickRow(const LivingTrainerArea *area, BOOL vertical, int *x, int *z)
+{
+    int dir = vertical ? SOUTH : EAST;
+    *x = area->x + Random(area->width - 3 * sDX[dir]);
+    *z = area->z + Random(area->height - 3 * sDZ[dir]);
+    if (gf_rand() & 1) {
+        *x += 3 * sDX[dir];
+        *z += 3 * sDZ[dir];
+        dir ^= 1;
+    }
+    return dir;
+}
+
+// Roll a new person, their Pokemon and a line that nobody else has. SCRIPT is
+// the first script for what they are doing.
+static LivingTrainer *RollTrainer(void *manager, int id, int script, int x, int z, int behind)
 {
     LivingTrainer *trainer = Record(id);
+    int line = Random(LINES);
+    for (int i = FIRST_REGULAR; i < FIRST_ID + TRAINERS; i++) {
+        int taken = Record(i)->script;
+        if (IsInWildBattle(taken))
+            taken -= LINES;
+        if (taken == script + line) {
+            line = (line + 1) % LINES;
+            i = FIRST_REGULAR - 1;
+        }
+    }
     trainer->gfxId = RollSprite(manager);
     trainer->pokemon = RollCompanion();
-    u16 roll = gf_rand();
-    if (id >= FIRST_DUELIST) {
-        const Post *post = &sDuels[(id - FIRST_DUELIST) / 2];
-        BOOL second = (id - FIRST_DUELIST) & 1;
-        trainer->x = post->x + (second ? 3 * sDX[post->facing] : 0);
-        trainer->z = post->z + (second ? 3 * sDZ[post->facing] : 0);
-        trainer->behind = post->facing ^ second;
+    trainer->x = x;
+    trainer->z = z;
+    trainer->behind = behind;
+    trainer->script = script + line;
+    return trainer;
+}
+// RollRegulars never gives more people the same role.
+_Static_assert(LINES >= 4, "everyone needs their own line");
+
+// Place a searcher in a random grass area where nobody is yet.
+static void RollSearcher(void *manager, int id)
+{
+    int first = Random(NELEMS(sGrassAreas));
+    for (int i = 0; i < (int)NELEMS(sGrassAreas); i++) {
+        const LivingTrainerArea *area = &sGrassAreas[(first + i) % NELEMS(sGrassAreas)];
+        BOOL taken = FALSE;
+        for (int other = FIRST_REGULAR; other < FIRST_ID + TRAINERS; other++) {
+            const LivingTrainer *trainer = Record(other);
+            taken |= trainer->gfxId && trainer->x >= area->x && trainer->x < area->x + area->width
+                && trainer->z >= area->z && trainer->z < area->z + area->height;
+        }
+        if (taken)
+            continue;
+        BOOL vertical = area->width < 4 || (area->height >= 4 && (gf_rand() & 1));
+        int x, z, dir = PickRow(area, vertical, &x, &z);
+        // Their Pokemon is on the first tile.
+        LivingTrainer *trainer = RollTrainer(manager, id, SCRIPT_SEARCH, x + sDX[dir], z + sDZ[dir], dir ^ 1);
+        trainer->state[SEARCH_DIR] = dir;
+        trainer->state[SEARCH_LENGTH] = trainer->state[SEARCH_LEFT] = SHORTEST_LINE + Random(4);
+        trainer->phase = 8 + Random(32);
         return;
     }
-    const Post *post = &sSearchers[id - FIRST_SEARCHER];
-    trainer->x = post->x;
-    trainer->z = post->z;
-    trainer->behind = post->facing ^ 1;
-    trainer->state[SEARCH_DIR] = post->facing;
-    trainer->state[SEARCH_LENGTH] = trainer->state[SEARCH_LEFT] = SHORTEST_LINE + ((roll >> 4) & 3);
-    trainer->phase = 8 + (roll >> 11);
+}
+
+// Place two duelists and their Pokemon in a clear row, away from other pairs.
+static void RollDuel(void *manager, int id)
+{
+    for (int tries = 0; tries < 16; tries++) {
+        int area = Random(NELEMS(sDuelAreas));
+        int x, z, dir = PickRow(&sDuelAreas[area], area >= DUEL_AREAS_EAST, &x, &z);
+        if (IsAnyoneNear(x, z, SPREAD))
+            continue;
+        RollTrainer(manager, id, SCRIPT_DUEL, x, z, dir);
+        RollTrainer(manager, id + 1, SCRIPT_DUEL, x + 3 * sDX[dir], z + 3 * sDZ[dir], dir ^ 1);
+        return;
+    }
+}
+
+// Place a headbutter's Pokemon next to a tree, with its trainer on one side and
+// room for a wild one on the other.
+static void RollHeadbutter(void *manager, int id)
+{
+    for (int tries = 0; tries < 16; tries++) {
+        const LivingTrainerTree *spot = &sHeadbuttTrees[Random(NELEMS(sHeadbuttTrees))];
+        if (IsAnyoneNear(spot->x, spot->z, SPREAD))
+            continue;
+        int side = sRight[spot->tree] ^ (gf_rand() & 1);
+        LivingTrainer *trainer = RollTrainer(manager, id, SCRIPT_HEADBUTT,
+            spot->x + sDX[side], spot->z + sDZ[side], side ^ 1);
+        trainer->state[TREE_DIR] = spot->tree;
+        trainer->phase = HITS_PER_DROP;
+        return;
+    }
+}
+
+// Fill the empty records with four or three searchers and one duel, or with
+// two searchers and two duels, plus one or two headbutters.
+static void RollRegulars(void *manager)
+{
+    int mix = Random(3);
+    int searchers = 4 - mix, duels = mix == 2 ? 2 : 1, headbutters = 1 + Random(2);
+    for (int id = FIRST_REGULAR; id < FIRST_ID + TRAINERS; id++) {
+        // A continued game can already have some.
+        int script = Record(id)->script;
+        if (IsDuelist(script))
+            duels -= (id - FIRST_REGULAR) & 1;
+        else if (IsHeadbutter(script))
+            headbutters--;
+        else if (IsSearcher(script))
+            searchers--;
+    }
+    // Place duels first, because they keep their distance from everyone.
+    for (int id = FIRST_ID + TRAINERS - 2; id >= FIRST_REGULAR; id -= 2) {
+        if (duels > 0 && !Record(id)->gfxId && !Record(id + 1)->gfxId) {
+            RollDuel(manager, id);
+            duels--;
+        }
+    }
+    for (int id = FIRST_REGULAR; id < FIRST_ID + TRAINERS; id++) {
+        if (Record(id)->gfxId)
+            continue;
+        if (headbutters > 0) {
+            RollHeadbutter(manager, id);
+            headbutters--;
+        } else if (searchers > 0) {
+            RollSearcher(manager, id);
+            searchers--;
+        }
+    }
 }
 
 // Ignore only the object collision on our partner's tile. The paired step
@@ -517,10 +669,16 @@ static void Nudge(LocalMapObject *mon, int dir, int pixels)
     mon->unk88[2] = sDZ[dir] * pixels * PIXEL;
 }
 
+// Draw a Pokemon in the air, as it is this many frames before it lands.
+static void Raise(LocalMapObject *mon, int frames)
+{
+    mon->unk88[1] = frames * frames * PIXEL / 2;
+}
+
 static ObjectEvent MakeEvent(int id, int gfxId, int script, int x, int z, int facing)
 {
     ObjectEvent event = { .id = id, .gfxId = gfxId & ~LIVING_TRAINER_SHINY, .movement = 1, .script = script,
-        .facing = facing, .param = {0, 0, gfxId / LIVING_TRAINER_SHINY}, .xRange = 0xFFFF, .zRange = 0xFFFF,
+        .facing = facing, .param = {0, LAYOUT, gfxId / LIVING_TRAINER_SHINY}, .xRange = 0xFFFF, .zRange = 0xFFFF,
         .x = x, .z = z };
     return event;
 }
@@ -576,38 +734,54 @@ static void EndBattle(LocalMapObject *obj, LocalMapObject *foe)
         Nudge(mon, NORTH, 0);
     if (foe)
         Remove(foe);
-    obj->scriptId = SCRIPT_TALK;
+    obj->scriptId -= LINES;
     state[WAIT_FRAMES] = 20;
-    state[PHASE_LEFT] = 20 + (gf_rand() >> 11);
+    state[LUNGE_FRAME] = 0;
+    state[PHASE_LEFT] = IsHeadbutter(obj->scriptId) ? HITS_PER_DROP : 20 + (gf_rand() >> 11);
 }
 
-// Turn to face the Pokemon, which always follows one tile behind, and have a
-// wild one appear in the grass beyond it.
+// Return the direction from a trainer to their Pokemon, or -1 if they are not
+// side by side.
+static int FindPartner(const LocalMapObject *obj, const LocalMapObject *mon)
+{
+    for (int dir = NORTH; dir <= EAST; dir++) {
+        if (obj->xCurr + sDX[dir] == mon->xCurr && obj->yCurr + sDZ[dir] == mon->yCurr)
+            return dir;
+    }
+    return -1;
+}
+
+// Turn to face the Pokemon and have a wild one appear beyond it, in the grass
+// or falling out of the tree.
 static BOOL StartBattle(LocalMapObject *obj)
 {
     void *manager = (void *)obj->unkB4;
     u8 *state = obj->unkD8;
     LocalMapObject *mon = Partner(obj);
-    int wildId = obj->id - FIRST_SEARCHER + FIRST_WILD;
+    int wildId = obj->id - FIRST_REGULAR + FIRST_WILD;
     LocalMapObject *player = GetMapObjectByID(manager, 0xFF);
     if (!mon || !player || GetMapObjectByID(manager, wildId)
         || !Within(player, obj->xCurr, obj->yCurr, HIDDEN_X, HIDDEN_Z))
         return FALSE;
-    int dir = NORTH;
-    while (obj->xCurr + sDX[dir] != mon->xCurr || obj->yCurr + sDZ[dir] != mon->yCurr) {
-        if (++dir > EAST)
-            return FALSE;
-    }
+    BOOL headbutt = IsHeadbutter(obj->scriptId);
+    int dir = FindPartner(obj, mon);
+    if (dir < 0)
+        return FALSE;
     int x = mon->xCurr + sDX[dir], z = mon->yCurr + sDZ[dir];
-    if (GetMetatileBehaviorAt(Runner_GetFieldSystem(obj), x, z) != TILE_GRASS || Runner_CheckStep(mon, dir)
-        || !HasRoom(manager, 0, 1))
+    if ((!headbutt && GetMetatileBehaviorAt(Runner_GetFieldSystem(obj), x, z) != TILE_GRASS)
+        || Runner_CheckStep(mon, dir) || !HasRoom(manager, 0, 1))
         return FALSE;
     ObjectEvent event = MakeEvent(wildId, 0, 0, x, z, dir ^ 1);
-    if (!RollWild(Runner_GetFieldSystem(obj), &event) || !MapObject_CreateFromEvent(manager, &event, MAP_R29))
+    if (!RollWild(Runner_GetFieldSystem(obj), &event, headbutt))
         return FALSE;
+    LocalMapObject *wild = MapObject_CreateFromEvent(manager, &event, MAP_R29);
+    if (!wild)
+        return FALSE;
+    state[FALLING] = headbutt ? FALL_FRAMES : 0;
+    Raise(wild, state[FALLING]);
     Runner_SetFacing(obj, dir);
     Runner_SetFacing(mon, dir);
-    obj->scriptId = SCRIPT_BATTLE;
+    obj->scriptId += LINES;
     state[FIGHT_DIR] = dir;
     state[LUNGE_FRAME] = 0;
     state[WAIT_FRAMES] = 30;
@@ -622,20 +796,23 @@ static BOOL StartBattle(LocalMapObject *obj)
 static void Fight(LocalMapObject *obj)
 {
     u8 *state = obj->unkD8;
-    int foeId = obj->id - FIRST_SEARCHER + FIRST_WILD;
-    if (IsDuelist(obj)) {
+    int foeId = obj->id - FIRST_REGULAR + FIRST_WILD;
+    BOOL duel = IsDuelist(obj->scriptId);
+    if (duel) {
         // The first duelist of each pair runs the battle for both.
-        if ((obj->id - FIRST_DUELIST) & 1)
+        if ((obj->id - FIRST_REGULAR) & 1)
             return;
         foeId = obj->id + 1 + TRAINERS;
     }
     LocalMapObject *mon = Partner(obj);
     LocalMapObject *foe = GetMapObjectByID((void *)obj->unkB4, foeId);
     if (!mon || !foe || foe->unkC != MAP_R29) {
-        if (IsSearcher(obj))
+        if (!duel)
             EndBattle(obj, NULL);
         return;
     }
+    if (state[FALLING])
+        Raise(foe, --state[FALLING]);
     if (state[WAIT_FRAMES]) {
         state[WAIT_FRAMES]--;
         return;
@@ -651,7 +828,7 @@ static void Fight(LocalMapObject *obj)
         frame = 0;
         state[FOE_TURN] = !foeTurn;
         state[WAIT_FRAMES] = 24 + (gf_rand() & 31);
-        if (IsSearcher(obj)) {
+        if (!duel) {
             if (state[PHASE_LEFT])
                 state[PHASE_LEFT]--;
             if (!state[PHASE_LEFT] && !foeTurn) {
@@ -661,6 +838,34 @@ static void Fight(LocalMapObject *obj)
         }
     }
     state[LUNGE_FRAME] = frame;
+}
+
+// Have the Pokemon ram the tree. A wild one drops out every other time.
+static void Headbutt(LocalMapObject *obj)
+{
+    u8 *state = obj->unkD8;
+    LocalMapObject *mon = Partner(obj);
+    int dir = mon ? FindPartner(obj, mon) : -1;
+    if (dir < 0)
+        return;
+    int frame = state[LUNGE_FRAME], tree = state[TREE_DIR] & 3;
+    if (!frame) {
+        // They may have turned for a battle or to talk to the player.
+        Runner_SetFacing(obj, dir);
+        Runner_SetFacing(mon, tree);
+    }
+    Nudge(mon, tree, sHeadbutt[frame]);
+    if (++frame < (int)NELEMS(sHeadbutt)) {
+        state[LUNGE_FRAME] = frame;
+        return;
+    }
+    state[LUNGE_FRAME] = 0;
+    state[WAIT_FRAMES] = 40 + (gf_rand() & 31);
+    if (state[PHASE_LEFT])
+        state[PHASE_LEFT]--;
+    // If there is no room or the player is in the way, try after two more hits.
+    if (!state[PHASE_LEFT] && !StartBattle(obj))
+        state[PHASE_LEFT] = HITS_PER_DROP;
 }
 
 // Out of view, on loaded ground and not on top of anyone.
@@ -713,7 +918,7 @@ static BOOL SpawnRunner(void *manager, LocalMapObject *player, int id)
     PathTile(start[westbound], &x, &z);
     PathTile(start[westbound] - (westbound ? 1 : -1), &tailX, &tailZ);
     int facing = x == tailX ? (z < tailZ ? NORTH : SOUTH) : (x < tailX ? WEST : EAST);
-    ObjectEvent event = MakeEvent(id, RollSprite(manager), SCRIPT_TALK, x, z, facing);
+    ObjectEvent event = MakeEvent(id, RollSprite(manager), SCRIPT_RUNNER + id - FIRST_ID, x, z, facing);
     LocalMapObject *runner = MapObject_CreateFromEvent(manager, &event, MAP_R29);
     if (!runner)
         return FALSE;
@@ -738,7 +943,7 @@ static BOOL IsOccupied(void *manager, int x, int z)
 
 static int GroupSize(int id)
 {
-    return id >= FIRST_DUELIST ? 2 : 1;
+    return id >= FIRST_REGULAR && IsDuelist(Record(id)->script) ? 2 : 1;
 }
 
 // Copy a trainer's map objects into their record, so that it is up to date
@@ -747,6 +952,7 @@ static void Remember(LocalMapObject *obj)
 {
     LivingTrainer *trainer = Record(obj->id);
     trainer->gfxId = obj->gfxId;
+    trainer->script = obj->scriptId;
     trainer->x = obj->xCurr;
     trainer->z = obj->yCurr;
     memcpy(trainer->state, obj->unkD8, sizeof(trainer->state));
@@ -754,16 +960,15 @@ static void Remember(LocalMapObject *obj)
     LocalMapObject *mon = Partner(obj);
     if (mon) {
         trainer->pokemon = mon->gfxId | (mon->param[2] & 1 ? LIVING_TRAINER_SHINY : 0);
-        for (int dir = NORTH; dir <= EAST; dir++) {
-            if (obj->xCurr + sDX[dir] == mon->xCurr && obj->yCurr + sDZ[dir] == mon->yCurr)
-                trainer->behind = dir;
-        }
+        int dir = FindPartner(obj, mon);
+        if (dir >= 0)
+            trainer->behind = dir;
     } else if (!trainer->pokemon) {
         trainer->pokemon = RollCompanion();
     }
     trainer->wild = 0;
-    if (IsSearcher(obj) && obj->scriptId == SCRIPT_BATTLE) {
-        LocalMapObject *foe = GetMapObjectByID((void *)obj->unkB4, obj->id - FIRST_SEARCHER + FIRST_WILD);
+    if (IsInWildBattle(obj->scriptId)) {
+        LocalMapObject *foe = GetMapObjectByID((void *)obj->unkB4, obj->id - FIRST_REGULAR + FIRST_WILD);
         if (foe)
             trainer->wild = foe->gfxId | (foe->param[2] & 1 ? LIVING_TRAINER_SHINY : 0);
     }
@@ -775,8 +980,8 @@ static BOOL HideIfFar(void *manager, LocalMapObject *player, int id, int distanc
 {
     for (int pass = 0; pass < 2; pass++) {
         for (int i = id; i < id + GroupSize(id); i++) {
-            int ids[] = {i + TRAINERS, i, i - FIRST_SEARCHER + FIRST_WILD};
-            for (int j = 0; j < (i >= FIRST_SEARCHER && i < FIRST_DUELIST ? 3 : 2); j++) {
+            int ids[] = {i + TRAINERS, i, i - FIRST_REGULAR + FIRST_WILD};
+            for (int j = 0; j < (i >= FIRST_REGULAR ? 3 : 2); j++) {
                 LocalMapObject *obj = GetMapObjectByID(manager, ids[j]);
                 if (!obj)
                     continue;
@@ -796,6 +1001,8 @@ static BOOL HideIfFar(void *manager, LocalMapObject *player, int id, int distanc
 static BOOL ShowIfNear(void *manager, LocalMapObject *player, int id, BOOL arriving)
 {
     int count = GroupSize(id), wild = 0;
+    if (!Record(id)->gfxId)
+        return FALSE;
     for (int i = id; i < id + count; i++) {
         const LivingTrainer *trainer = Record(i);
         wild += trainer->wild != 0;
@@ -811,11 +1018,12 @@ static BOOL ShowIfNear(void *manager, LocalMapObject *player, int id, BOOL arriv
 
     for (int i = id; i < id + count; i++) {
         LivingTrainer *trainer = Record(i);
-        BOOL battle = trainer->wild || i >= FIRST_DUELIST;
+        BOOL battle = IsDuelist(trainer->script) || IsInWildBattle(trainer->script);
+        BOOL headbutt = IsHeadbutter(trainer->script);
         int dir = trainer->behind, dx = sDX[dir], dz = sDZ[dir];
-        // In a battle they face their Pokemon. Otherwise it follows them.
-        int facing = battle ? dir : dir ^ 1;
-        ObjectEvent event = MakeEvent(i, trainer->gfxId, battle ? SCRIPT_BATTLE : SCRIPT_TALK,
+        // Searchers have their Pokemon behind them. The others face it.
+        int facing = battle || headbutt ? dir : dir ^ 1;
+        ObjectEvent event = MakeEvent(i, trainer->gfxId, trainer->script,
             trainer->x, trainer->z, facing);
         LocalMapObject *obj = MapObject_CreateFromEvent(manager, &event, MAP_R29);
         if (!obj)
@@ -830,10 +1038,12 @@ static BOOL ShowIfNear(void *manager, LocalMapObject *player, int id, BOOL arriv
             state[FOE_TURN] = roll >> 15;
             state[WAIT_FRAMES] = 20 + (roll & 15);
         }
+        if (headbutt && !battle)
+            facing = trainer->state[TREE_DIR] & 3;
         event = MakeEvent(i + TRAINERS, trainer->pokemon, 0, trainer->x + dx, trainer->z + dz, facing);
         MapObject_CreateFromEvent(manager, &event, MAP_R29);
         if (trainer->wild) {
-            event = MakeEvent(i - FIRST_SEARCHER + FIRST_WILD, trainer->wild, 0,
+            event = MakeEvent(i - FIRST_REGULAR + FIRST_WILD, trainer->wild, 0,
                 trainer->x + 2 * dx, trainer->z + 2 * dz, dir ^ 1);
             MapObject_CreateFromEvent(manager, &event, MAP_R29);
         }
@@ -841,18 +1051,38 @@ static BOOL ShowIfNear(void *manager, LocalMapObject *player, int id, BOOL arriv
     return TRUE;
 }
 
-static BOOL MapHasGrassPokemon(u32 mapId)
+// Whether a regular can be on this map. Searchers and headbutters need wild
+// Pokemon to find.
+static BOOL CanLiveHere(int script, u32 mapId)
 {
     LivingTrainerRoster *roster = &gLivingTrainers;
-    if (roster->grass == GRASS_UNKNOWN) {
+    if (IsDuelist(script))
+        return TRUE;
+    if (!roster->encounters) {
         BOOL owned;
         const struct EncounterOverlayApi *api = EncounterOverlay_Open(&owned);
         if (!api)
             return FALSE;
-        roster->grass = HasGrassPokemon(api, mapId) ? GRASS_YES : GRASS_NO;
+        roster->encounters = ENCOUNTERS_KNOWN | (HasWildPokemon(api, mapId, FALSE) ? ENCOUNTERS_GRASS : 0)
+            | (HasWildPokemon(api, mapId, TRUE) ? ENCOUNTERS_HEADBUTT : 0);
         EncounterOverlay_Close(owned);
     }
-    return roster->grass == GRASS_YES;
+    return roster->encounters & (IsHeadbutter(script) ? ENCOUNTERS_HEADBUTT : ENCOUNTERS_GRASS);
+}
+
+// Remove characters that an older version of the hack saved on this map.
+static void RemoveOldLayout(void *manager)
+{
+    LocalMapObject *objects = *(LocalMapObject **)((u8 *)manager + 0x124);
+    int max = *(int *)((u8 *)manager + 4);
+    for (int i = 0; i < max; i++) {
+        LocalMapObject *obj = &objects[i];
+        if ((obj->flags & MAPOBJECTFLAG_ACTIVE) && obj->unkC == MAP_R29 && obj->movement == 1
+            && obj->id >= FIRST_ID && obj->id < FIRST_WILD + REGULARS && obj->param[1] != LAYOUT) {
+            Remove(obj);
+            gLivingTrainers.cooldown = 3;
+        }
+    }
 }
 
 // Decide who has map objects, and keep the records of everyone but the runners
@@ -877,45 +1107,43 @@ static void ManageTrainers(FieldSystem *fsys, BOOL arriving)
         roster->mapId = mapId;
     }
     roster->away = 0;
+    if (arriving) {
+        roster->cooldown = 0;
+        roster->spawnTimer = 30;
+    }
 
     // A saved game brings back the map objects but not the roster. Remember
     // them first, then roll everyone else.
+    if (fresh)
+        RemoveOldLayout(manager);
     u32 shown = 0;
     int runners = 0;
     for (int id = FIRST_ID; id < FIRST_ID + TRAINERS; id++) {
         LocalMapObject *obj = GetMapObjectByID(manager, id);
         if (obj && IsTrainer(obj)) {
             shown |= 1 << (id - FIRST_ID);
-            if (id < FIRST_SEARCHER)
+            if (id < FIRST_REGULAR)
                 runners++;
             else
                 Remember(obj);
         }
     }
-    if (fresh) {
-        for (int id = FIRST_SEARCHER; id < FIRST_ID + TRAINERS; id++) {
-            if (!(shown & (1 << (id - FIRST_ID))))
-                RollTrainer(manager, id);
-        }
-    }
+    if (fresh)
+        RollRegulars(manager);
 
     // Shadows and rustles notice a removal on their next update. Wait before
     // reusing the ID or they would attach to the new character. Waiting also
     // lets new graphics load, so that HasRoom counts them.
-    if (arriving) {
-        roster->cooldown = 0;
-        roster->spawnTimer = 30;
-    }
     if (roster->cooldown)
         roster->cooldown--;
     if (roster->spawnTimer)
         roster->spawnTimer--;
     for (int id = FIRST_ID; id < FIRST_ID + TRAINERS; id += GroupSize(id)) {
         if (shown & (1 << (id - FIRST_ID))) {
-            if (HideIfFar(manager, player, id, id < FIRST_SEARCHER ? RUNNER_NEAR : NEAR))
+            if (HideIfFar(manager, player, id, id < FIRST_REGULAR ? RUNNER_NEAR : NEAR))
                 roster->cooldown = 2;
-        } else if (id >= FIRST_SEARCHER && !roster->cooldown
-            && (id >= FIRST_DUELIST || MapHasGrassPokemon(mapId))
+        } else if (id >= FIRST_REGULAR && !roster->cooldown
+            && CanLiveHere(Record(id)->script, mapId)
             && ShowIfNear(manager, player, id, arriving) && !arriving) {
             roster->cooldown = 2;
         }
@@ -929,7 +1157,7 @@ static void ManageTrainers(FieldSystem *fsys, BOOL arriving)
         return;
     int id = FIRST_ID + ((gf_rand() * RUNNERS) >> 16);
     while (shown & (1 << (id - FIRST_ID)))
-        id = id + 1 < FIRST_SEARCHER ? id + 1 : FIRST_ID;
+        id = id + 1 < FIRST_REGULAR ? id + 1 : FIRST_ID;
     if (SpawnRunner(manager, player, id))
         roster->spawnTimer = 90 + (gf_rand() & 127);
 }
@@ -960,7 +1188,7 @@ void Route29Runner_Update(LocalMapObject *obj)
 {
     if (!IsTrainer(obj))
         return;
-    if (IsDuelist(obj) || obj->scriptId == SCRIPT_BATTLE) {
+    if (IsDuelist(obj->scriptId) || IsInWildBattle(obj->scriptId)) {
         Fight(obj);
         return;
     }
@@ -986,7 +1214,11 @@ void Route29Runner_Update(LocalMapObject *obj)
         state[WAIT_FRAMES]--;
         return;
     }
-    if (IsSearcher(obj)) {
+    if (IsHeadbutter(obj->scriptId)) {
+        Headbutt(obj);
+        return;
+    }
+    if (IsSearcher(obj->scriptId)) {
         if (!state[PHASE_LEFT]) {
             if (StartBattle(obj))
                 return;
