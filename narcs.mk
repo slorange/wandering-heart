@@ -227,7 +227,7 @@ $(WILD_LEVEL_CAPS_C) $(WILD_LEVEL_CAPS_H): $(WILD_LEVEL_CAPS_INPUTS) $(WILD_LEVE
 LIVING_TRAINER_SPOTS_H := include/constants/generated/living_trainer_spots.h
 LIVING_TRAINER_SPOTS_SCRIPT := scripts/build/gen_living_trainer_spots.py
 
-$(LIVING_TRAINER_SPOTS_H): $(LIVING_TRAINER_SPOTS_SCRIPT) scripts/build/patch_apricorn_trees.py data/Headbutt.c src/field/route29_runner.c | $(VENV_ACTIVATE)
+$(LIVING_TRAINER_SPOTS_H): $(LIVING_TRAINER_SPOTS_SCRIPT) scripts/build/patch_apricorn_trees.py scripts/build/route29_vanilla_npcs.py data/Headbutt.c | $(VENV_ACTIVATE)
 	$(PYTHON) $(LIVING_TRAINER_SPOTS_SCRIPT)
 
 WILD_SPECIES_HELD_C := src/field/wild_species_held_items.c
@@ -913,7 +913,7 @@ ZONE_EVENT_DEPENDENCIES_DIR := data/zone_event
 ZONE_EVENT_JSONS := $(wildcard $(ZONE_EVENT_DEPENDENCIES_DIR)/*.json)
 ZONE_EVENT_PATCH_SCRIPTS := $(wildcard tools/patch_zone_event*.py) scripts/dev/verify_olivine_rod_guru_zone_event.py scripts/dev/verify_start_city_patch.py scripts/dev/verify_saffron_mart_clerks.py scripts/build/patch_r32_outdoor_rod_guru.py scripts/build/patch_center_relearner.py scripts/build/patch_center_apricorn.py scripts/build/patch_center_abra.py scripts/build/patch_center_researchers.py
 ZONE_EVENT_PATCH_SCRIPTS += scripts/build/patch_coin_seller.py
-ZONE_EVENT_PATCH_SCRIPTS += scripts/build/patch_route29_runner.py
+ZONE_EVENT_PATCH_SCRIPTS += scripts/build/patch_route29_runner.py $(LIVING_TRAINER_SPOTS_H)
 ZONE_EVENT_PATCH_SCRIPTS += scripts/build/patch_apricorn_trees.py
 ZONE_EVENT_PATCH_SCRIPTS += scripts/dev/verify_r12_rod_guru_zone_event.py
 ZONE_EVENT_PATCH_SCRIPTS += scripts/build/patch_route27_story.py

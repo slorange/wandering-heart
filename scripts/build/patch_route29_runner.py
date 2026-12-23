@@ -10,10 +10,8 @@ from append_scr_seq_script import append_preserving_layout
 from patch_zone_event_r32pc_rod_guru import parse_zone_event
 from patch_r32_outdoor_rod_guru import write_events
 from gen_living_trainer_spots import check_events
+from route29_vanilla_npcs import VANILLA_NPCS
 
-# Original NPCs to remove, as object ID to expected sprite. Lyra or Ethan (6)
-# and Marill (7) only appear in the catching tutorial.
-VANILLA_NPCS = {0: 317, 1: 332, 2: 322, 3: 326, 6: 102, 7: 1032, 10: 326}
 # Leftover tutorial trigger. The open-world intro skips the errand that arms it,
 # but its script needs objects 6 and 7, so remove it along with them.
 TUTORIAL_SCRIPT = 2

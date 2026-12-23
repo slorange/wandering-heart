@@ -35,35 +35,27 @@ void LONG_CALL MapObject_Hide(LocalMapObject *obj);
 void LONG_CALL MapObject_FreeGraphics(void *manager, u32 gfxId, LocalMapObject *ignore);
 void LONG_CALL MapObject_Remove(LocalMapObject *obj);
 
-// Distance along the two-way walking route. Westbound runners can take the
-// one-way shortcut below and rejoin at REJOIN. Both ends lie more than
-// RUNNER_NEAR tiles past the route's borders, so nobody on Route 29 sees a runner stop.
-static const struct { u16 x, z, distance; } sPath[] = {
-    {686,400,0}, {665,400,21}, {665,398,23}, {652,398,36}, {652,409,47},
-    {644,409,55}, {644,411,57}, {633,411,68}, {633,402,77}, {638,402,82},
-    {638,398,86}, {626,398,98}, {618,398,106}, {618,394,110}, {612,394,116},
-    {612,391,119}, {604,391,127}, {604,400,136}, {594,400,146}, {594,402,148},
-    {584,402,158}, {584,400,160}, {572,400,172}, {572,402,174}, {560,402,186},
-};
-
-#define WEST_END (sPath[NELEMS(sPath) - 1].distance)
 enum { NORTH, SOUTH, WEST, EAST };
-enum { LEDGE_X = 597, TAKEOFF_Z = 400, LANDING_Z = 402, REJOIN = 148 };
-enum { RUN_NORTH = 0x10, JUMP_DOWN_TWO = 0x39 };
+enum { RUN_NORTH = 0x10, JUMP_NORTH_TWO = 0x38 };
 static const s8 sDX[] = {0, 0, -1, 1};
 static const s8 sDZ[] = {-1, 1, 0, 0};
 static const u8 sRight[] = {EAST, WEST, NORTH, SOUTH};
+// The ground behaviour of a ledge that can be jumped in each direction.
+static const u8 sLedges[] = {0x3A, 0x3B, 0x39, 0x38};
 
-// Only use the native 16 bytes of saved movement data. The detour is a stack
-// of steps leading to AIM. Always recheck the next tile before committing.
-enum { WIDTH = 7, CENTER = 24, MAX_STEPS = 8 };
-enum { AIM, WESTBOUND, WAIT_FRAMES, BLOCKED, COUNT, STEPS, TRAINER_DONE = STEPS + MAX_STEPS };
+// Only use the native 16 bytes of saved movement data. A runner heads for tile
+// AIM of their line. A detour is a stack of COUNT steps leading there, with four
+// steps to a byte. Always recheck the next tile before committing.
+enum { RADIUS = 5, WIDTH = 2 * RADIUS + 1, CENTER = RADIUS * WIDTH + RADIUS, MAX_STEPS = 16 };
+enum { OWN_LINE, OPEN_LINE, TURN_BACK, NO_SCORE = -0x100 };
+enum { AIM, LINE, WAIT_FRAMES, BLOCKED, COUNT, STEPS, TRAINER_DONE = 13 };
+_Static_assert(STEPS + MAX_STEPS / 4 <= TRAINER_DONE && LONGEST_LINE < 256, "runners need more state");
 
 // Trainers searching the grass have no path. They reuse the runners' state
 // bytes for a direction, the steps left before turning and the line's length.
 // While stepping over to another line, SEARCH_DIR also holds SEARCH_SHIFTING
 // and the direction to run in once there, in bits 2 and 3.
-enum { SEARCH_DIR = AIM, SEARCH_LEFT = WESTBOUND, SEARCH_LENGTH = BLOCKED, TILE_GRASS = 2 };
+enum { SEARCH_DIR = AIM, SEARCH_LEFT = LINE, SEARCH_LENGTH = BLOCKED, TILE_GRASS = 2 };
 enum { SEARCH_SHIFTING = 0x10, SHORTEST_LINE = 3 };
 
 // Which wild Pokemon the map has, in the roster's ENCOUNTERS.
@@ -107,7 +99,7 @@ enum {
 
 // Saved with every character, in param[1]. Raise it after changing the IDs or
 // scripts. A continued game then replaces characters from an older version.
-enum { LAYOUT = 1 };
+enum { LAYOUT = 2 };
 
 // Nobody is in the map's event list. ManageTrainers creates everyone near the
 // player. Runners are only passing through. The regulars, who are searchers,
@@ -225,18 +217,32 @@ BOOL FieldPokemon_IsShiny(LocalMapObject *obj)
         && (obj->param[2] & 1);
 }
 
-static void PathTile(int distance, int *x, int *z)
+// A tile of a runner's line.
+typedef struct {
+    const u8 *part; // the straight part it is on
+    int left;       // tiles until that part ends
+    int index, x, z;
+} LineTile;
+
+static LineTile FirstTile(int line)
 {
-    int i = 1;
-    while (distance > sPath[i].distance)
-        i++;
-    int left = sPath[i].distance - distance;
-    *x = sPath[i].x;
-    *z = sPath[i].z;
-    if (*x != sPath[i-1].x)
-        *x += *x < sPath[i-1].x ? left : -left;
-    else
-        *z += *z < sPath[i-1].z ? left : -left;
+    const u16 *start = sLineStarts[line >= LINES_WEST];
+    const u8 *part = sRunnerLines[line];
+    return (LineTile){part, *part & 0x3F, 0, start[0], start[1]};
+}
+
+static BOOL NextTile(LineTile *tile)
+{
+    if (!tile->left) {
+        if (!tile->part[1])
+            return FALSE;
+        tile->left = *++tile->part & 0x3F;
+    }
+    tile->left--;
+    tile->index++;
+    tile->x += sDX[*tile->part >> 6];
+    tile->z += sDZ[*tile->part >> 6];
+    return TRUE;
 }
 
 static LivingTrainer *Record(int id)
@@ -462,65 +468,113 @@ static BOOL CanSwap(const LocalMapObject *mon, u32 collision, int x, int z)
     return collision == 4 && mon && mon->xCurr == x && mon->yCurr == z;
 }
 
-// Only search when blocked. Prefer passing on the right, then the left.
-// A different retry delay per object breaks ties between approaching runners.
-static BOOL FindPass(LocalMapObject *obj, LocalMapObject *mon, int facing, int stride)
+// Whether a tile is a ledge that can be jumped in this direction.
+static BOOL IsLedge(LocalMapObject *obj, int x, int z, int dir)
+{
+    return GetMetatileBehaviorAt(Runner_GetFieldSystem(obj), x, z) == sLedges[dir];
+}
+
+// Only call this when blocked. Look for a way around to:
+// OWN_LINE:  the runner's own line. Of all the tiles they can get to, choose the
+//            one that leaves the fewest steps in total, and the furthest one if
+//            several do. A detour that already leads the right way never goes back.
+// OPEN_LINE: another line that is clear for as far as this can see, preferably
+//            one in the same direction.
+// TURN_BACK: any line going the other way.
+static BOOL FindPass(LocalMapObject *obj, LocalMapObject *mon, int facing, int mode)
 {
     u8 *state = obj->unkD8;
-    u8 queue[WIDTH * WIDTH], parent[WIDTH * WIDTH] = {0};
-    int side = sRight[facing];
-    int order[] = {side, side ^ 1, facing, facing ^ 1};
+    // Steps to each tile, plus one.
+    u8 queue[WIDTH * WIDTH], steps[WIDTH * WIDTH] = {0};
     int head = 0, tail = 1;
-    parent[CENTER] = 1;
+    steps[CENTER] = 1;
     queue[0] = CENTER;
-
-    // Look for up to four possible points on the path beyond the obstacle.
-    // When interrupted mid-detour, also allow the original rejoin tile.
-    u8 goal[WIDTH * WIDTH] = {0};
-    for (int i = state[COUNT] ? 0 : 1; i <= 4; i++) {
-        int pos = state[AIM] + i * stride;
-        if (pos < 0 || pos > WEST_END)
+    while (head < tail) {
+        int cell = queue[head++];
+        if (steps[cell] > MAX_STEPS)
             break;
-        int x, z;
-        PathTile(pos, &x, &z);
-        x += 3 - obj->xCurr;
-        z += 3 - obj->yCurr;
-        if ((unsigned)x < WIDTH && (unsigned)z < WIDTH)
-            goal[z * WIDTH + x] = pos + 1;
-    }
-
-    for (int depth = 1; head < tail && depth <= MAX_STEPS; depth++) {
-        int end = tail;
-        while (head < end) {
-            int cell = queue[head++];
-            for (int i = 0; i < 4; i++) {
-                int dir = order[i];
-                int x = cell % WIDTH + sDX[dir], z = cell / WIDTH + sDZ[dir];
-                if ((unsigned)x >= WIDTH || (unsigned)z >= WIDTH)
+        for (int dir = NORTH; dir <= EAST; dir++) {
+            int x = cell % WIDTH + sDX[dir], z = cell / WIDTH + sDZ[dir];
+            if ((unsigned)x >= WIDTH || (unsigned)z >= WIDTH || steps[z * WIDTH + x])
+                continue;
+            int left = obj->xCurr - RADIUS, top = obj->yCurr - RADIUS;
+            BOOL jump = IsLedge(obj, left + x, top + z, dir);
+            if (jump) {
+                x += sDX[dir];
+                z += sDZ[dir];
+                if ((unsigned)x >= WIDTH || (unsigned)z >= WIDTH || steps[z * WIDTH + x])
                     continue;
-                int next = z * WIDTH + x;
-                if (parent[next])
-                    continue;
-                parent[next] = dir + 1;
-                int tx = obj->xCurr + x - 3, tz = obj->yCurr + z - 3;
-                u32 collision = Runner_CheckTile(obj, tx, obj->hCurr, tz, dir);
-                if (collision && !CanSwap(mon, collision, tx, tz))
-                    continue;
-                if (goal[next]) {
-                    state[AIM] = goal[next] - 1;
-                    state[COUNT] = 0;
-                    while (next != CENTER) {
-                        int step = parent[next] - 1;
-                        state[STEPS + state[COUNT]++] = step;
-                        next -= sDX[step] + WIDTH * sDZ[step];
-                    }
-                    return TRUE;
-                }
-                queue[tail++] = next;
             }
+            int next = z * WIDTH + x;
+            u32 collision = Runner_CheckTile(obj, left + x, obj->hCurr, top + z, dir);
+            if (collision && (jump || !CanSwap(mon, collision, left + x, top + z)))
+                continue;
+            steps[next] = steps[cell] + 1;
+            queue[tail++] = next;
         }
     }
-    return FALSE;
+
+    int own = state[LINE], first = mode == OWN_LINE ? state[AIM] + !state[COUNT] : 0;
+    int best = NO_SCORE, goal = CENTER;
+    for (int line = 0; line < (int)NELEMS(sRunnerLines); line++) {
+        BOOL sameWay = (line < LINES_WEST) == (own < LINES_WEST);
+        if (mode == TURN_BACK ? sameWay : (line == own) != (mode == OWN_LINE))
+            continue;
+        int lineBest = NO_SCORE, lineGoal = CENTER, aim = 0;
+        LineTile tile = FirstTile(line);
+        do {
+            int x = tile.x - obj->xCurr + RADIUS, z = tile.z - obj->yCurr + RADIUS;
+            if (tile.index < first || (unsigned)x >= WIDTH || (unsigned)z >= WIDTH)
+                continue;
+            int cell = z * WIDTH + x;
+            // On another line, take the nearest tile.
+            int score = (mode == OWN_LINE ? tile.index : sameWay * WIDTH) - steps[cell];
+            if (!steps[cell]) {
+                // Blocked here, so only the tiles after this one are any use.
+                if (mode == OPEN_LINE && !IsLedge(obj, tile.x, tile.z, *tile.part >> 6))
+                    lineBest = NO_SCORE;
+            } else if (cell != CENTER && score >= lineBest) {
+                lineBest = score;
+                lineGoal = cell;
+                aim = tile.index;
+            }
+        } while (NextTile(&tile));
+        if (lineBest > best) {
+            best = lineBest;
+            goal = lineGoal;
+            state[AIM] = aim;
+            state[LINE] = line;
+        }
+    }
+    if (best == NO_SCORE)
+        return FALSE;
+
+    // Trace the steps back. Go straight where possible. Otherwise keep to the
+    // right for as long as possible, so that two runners do not meet again.
+    int side = sRight[facing];
+    int order[] = {0, side ^ 1, facing, side, facing ^ 1};
+    int dir = facing;
+    state[COUNT] = 0;
+    while (goal != CENTER) {
+        order[0] = state[COUNT] ? dir : side ^ 1;
+        for (int i = 0; i < 5; i++) {
+            dir = order[i];
+            int x = goal % WIDTH - sDX[dir], z = goal / WIDTH - sDZ[dir];
+            if (IsLedge(obj, obj->xCurr - RADIUS + x, obj->yCurr - RADIUS + z, dir)) {
+                x -= sDX[dir];
+                z -= sDZ[dir];
+            }
+            if ((unsigned)x < WIDTH && (unsigned)z < WIDTH && steps[goal] > 1
+                && steps[z * WIDTH + x] == steps[goal] - 1) {
+                goal = z * WIDTH + x;
+                break;
+            }
+        }
+        int count = state[COUNT]++;
+        u8 *four = &state[STEPS + count / 4];
+        *four = (*four & ~(3 << count % 4 * 2)) | dir << count % 4 * 2;
+    }
+    return TRUE;
 }
 
 static LocalMapObject *Partner(LocalMapObject *obj)
@@ -533,7 +587,7 @@ static LocalMapObject *Partner(LocalMapObject *obj)
 static void RunStep(LocalMapObject *obj, int dir, BOOL jump)
 {
     Runner_SetFacing(obj, dir);
-    Runner_StartMovement(obj, jump ? JUMP_DOWN_TWO : RUN_NORTH + dir);
+    Runner_StartMovement(obj, (jump ? JUMP_NORTH_TWO : RUN_NORTH) + dir);
     obj->flags |= MAPOBJECTFLAG_SINGLE_MOVEMENT;
 }
 
@@ -543,14 +597,11 @@ static void Follow(LocalMapObject *obj, LocalMapObject *mon)
 {
     if (!mon)
         return;
-    if (mon->xCurr == LEDGE_X && mon->yCurr == TAKEOFF_Z
-        && obj->xCurr == LEDGE_X && obj->yCurr == LANDING_Z) {
-        RunStep(mon, SOUTH, TRUE);
-        return;
-    }
     for (int dir = NORTH; dir <= EAST; dir++) {
-        if (mon->xCurr + sDX[dir] == obj->xCurr && mon->yCurr + sDZ[dir] == obj->yCurr) {
-            RunStep(mon, dir, FALSE);
+        int x = mon->xCurr + sDX[dir], z = mon->yCurr + sDZ[dir];
+        BOOL jump = x + sDX[dir] == obj->xCurr && z + sDZ[dir] == obj->yCurr && IsLedge(mon, x, z, dir);
+        if (jump || (x == obj->xCurr && z == obj->yCurr)) {
+            RunStep(mon, dir, jump);
             return;
         }
     }
@@ -875,57 +926,53 @@ static BOOL CanAppear(LocalMapObject *player, int x, int z)
         && !(Runner_CheckTile(player, x, player->hCurr, z, NORTH) & ~1);
 }
 
-// Pick a random point just out of view from which a runner soon passes the
-// player, in either direction.
-static BOOL SpawnRunner(void *manager, LocalMapObject *player, int id)
+// Pick a random tile of a line, just out of view, from which a runner soon
+// passes the player. Return FALSE if the line has none.
+static BOOL PickStart(LocalMapObject *player, int line, LineTile *start, LineTile *behind)
 {
-    int found[2] = {0}, start[2], x, z, tailX, tailZ;
-    for (int aim = 0; aim <= WEST_END; aim++) {
-        PathTile(aim, &x, &z);
-        if (!Within(player, x, z, RUNNER_NEAR, RUNNER_NEAR) || !CanAppear(player, x, z))
+    int found = 0;
+    LineTile tile = FirstTile(line), last = tile;
+    for (; NextTile(&tile); last = tile) {
+        // The Pokemon starts one tile behind.
+        if (!Within(player, tile.x, tile.z, RUNNER_NEAR, RUNNER_NEAR)
+            || !CanAppear(player, tile.x, tile.z) || !CanAppear(player, last.x, last.z))
             continue;
-        for (int west = 0; west < 2; west++) {
-            int stride = west ? 1 : -1;
-            // The Pokemon starts one tile behind.
-            int tail = aim - stride;
-            if (tail < 0 || tail > WEST_END)
-                continue;
-            PathTile(tail, &tailX, &tailZ);
-            if (!CanAppear(player, tailX, tailZ))
-                continue;
-            for (int i = 1; i <= APPROACH; i++) {
-                int ahead = aim + i * stride;
-                if (ahead < 0 || ahead > WEST_END)
-                    break;
-                int aheadX, aheadZ;
-                PathTile(ahead, &aheadX, &aheadZ);
-                if (Within(player, aheadX, aheadZ, SEEN_X, SEEN_Z)) {
-                    if ((gf_rand() * ++found[west]) >> 16 == 0)
-                        start[west] = aim;
-                    break;
+        LineTile ahead = tile;
+        for (int i = 0; i < APPROACH && NextTile(&ahead); i++) {
+            if (Within(player, ahead.x, ahead.z, SEEN_X, SEEN_Z)) {
+                if (Random(++found) == 0) {
+                    *start = tile;
+                    *behind = last;
                 }
+                break;
             }
         }
     }
-    // Choose the direction first. A bend in the path can offer many more
-    // starting points on one side.
-    int westbound = gf_rand() & 1;
-    if (!found[westbound])
-        westbound ^= 1;
-    if (!found[westbound])
-        return FALSE;
+    return found != 0;
+}
 
-    PathTile(start[westbound], &x, &z);
-    PathTile(start[westbound] - (westbound ? 1 : -1), &tailX, &tailZ);
-    int facing = x == tailX ? (z < tailZ ? NORTH : SOUTH) : (x < tailX ? WEST : EAST);
-    ObjectEvent event = MakeEvent(id, RollSprite(manager), SCRIPT_RUNNER + id - FIRST_ID, x, z, facing);
+// Have a runner appear on a random line, in either direction.
+static BOOL SpawnRunner(void *manager, LocalMapObject *player, int id)
+{
+    // Half of the lines go each way. If this one is not near, try the next.
+    int line = Random(NELEMS(sRunnerLines)), tries = 0;
+    LineTile start, behind;
+    while (!PickStart(player, line, &start, &behind)) {
+        if (++tries == NELEMS(sRunnerLines))
+            return FALSE;
+        line = (line + 1) % NELEMS(sRunnerLines);
+    }
+    int facing = NORTH;
+    while (behind.x + sDX[facing] != start.x || behind.z + sDZ[facing] != start.z)
+        facing++;
+    ObjectEvent event = MakeEvent(id, RollSprite(manager), SCRIPT_RUNNER + id - FIRST_ID, start.x, start.z, facing);
     LocalMapObject *runner = MapObject_CreateFromEvent(manager, &event, MAP_R29);
     if (!runner)
         return FALSE;
     memset(runner->unkD8, 0, sizeof(runner->unkD8));
-    runner->unkD8[AIM] = start[westbound];
-    runner->unkD8[WESTBOUND] = westbound;
-    event = MakeEvent(id + TRAINERS, RollCompanion(), 0, tailX, tailZ, facing);
+    runner->unkD8[AIM] = start.index;
+    runner->unkD8[LINE] = line;
+    event = MakeEvent(id + TRAINERS, RollCompanion(), 0, behind.x, behind.z, facing);
     MapObject_CreateFromEvent(manager, &event, MAP_R29);
     return TRUE;
 }
@@ -1229,63 +1276,59 @@ void Route29Runner_Update(LocalMapObject *obj)
         return;
     }
 
-    if (state[AIM] > WEST_END || state[COUNT] > MAX_STEPS)
+    if (state[LINE] >= NELEMS(sRunnerLines) || state[COUNT] > MAX_STEPS)
         return;
+    LocalMapObject *mon = Partner(obj);
     int dir;
     if (state[COUNT]) {
-        dir = state[STEPS + state[COUNT] - 1];
+        int next = state[COUNT] - 1;
+        dir = (state[STEPS + next / 4] >> next % 4 * 2) & 3;
     } else {
-        int x, z;
-        PathTile(state[AIM], &x, &z);
-        if (obj->xCurr == x && obj->yCurr == z) {
-            // Out of sight past the border, about to be removed.
-            if (state[AIM] == (state[WESTBOUND] ? WEST_END : 0))
+        LineTile tile = FirstTile(state[LINE]);
+        while (tile.index < state[AIM] && NextTile(&tile))
+            ;
+        if (obj->xCurr == tile.x && obj->yCurr == tile.z) {
+            // At the end they are out of sight and about to be removed.
+            if (!NextTile(&tile))
                 return;
-            state[AIM] += state[WESTBOUND] ? 1 : -1;
-            PathTile(state[AIM], &x, &z);
+            state[AIM] = tile.index;
         }
-        dir = obj->xCurr == x ? (obj->yCurr > z ? NORTH : SOUTH)
-                              : (obj->xCurr > x ? WEST : EAST);
+        dir = obj->xCurr == tile.x ? (obj->yCurr > tile.z ? NORTH : SOUTH)
+                                   : (obj->xCurr > tile.x ? WEST : EAST);
     }
-    LocalMapObject *mon = Partner(obj);
-    // The ledge itself is impassable to normal steps. Check the landing
-    // instead, retaining the walking path if someone is already below.
-    BOOL jump = !state[COUNT] && state[WESTBOUND] && dir == WEST
-        && obj->xCurr == LEDGE_X && obj->yCurr == TAKEOFF_Z
-        && !Runner_CheckTile(obj, LEDGE_X, obj->hCurr, LANDING_Z, SOUTH);
-    u32 collision = jump ? 0 : Runner_CheckStep(obj, dir);
-    if (collision && !CanSwap(mon, collision, obj->xCurr + sDX[dir], obj->yCurr + sDZ[dir])) {
+    // A ledge itself is impassable. Check the landing instead.
+    int x = obj->xCurr + sDX[dir], z = obj->yCurr + sDZ[dir];
+    BOOL jump = IsLedge(obj, x, z, dir);
+    u32 collision = jump ? Runner_CheckTile(obj, x + sDX[dir], obj->hCurr, z + sDZ[dir], dir)
+                         : Runner_CheckStep(obj, dir);
+    if (collision && (jump || !CanSwap(mon, collision, x, z))) {
         Runner_SetFacing(obj, dir);
-        state[WAIT_FRAMES] = 4 + obj->id - FIRST_ID;
+        // Try less often the longer this takes.
+        state[WAIT_FRAMES] = 4 + obj->id - FIRST_ID + 2 * state[BLOCKED];
         // Map sections outside the loaded area can fail terrain checks.
         // Wait for them to load instead of repeatedly searching empty space.
         if (!(collision & 4) && !state[COUNT])
             return;
-        if (++state[BLOCKED] < 2)
+        if (state[BLOCKED] < 12)
+            state[BLOCKED]++;
+        if (state[BLOCKED] < 2)
             return;
-        int stride = state[WESTBOUND] ? 1 : -1;
-        if (FindPass(obj, mon, dir, stride)) {
+        // Every line may lead through the blocked spot. Wait there for a while
+        // before turning back, which also lets two runners out of a dead end.
+        if (FindPass(obj, mon, dir, OWN_LINE)
+            || (state[BLOCKED] >= 4 && FindPass(obj, mon, dir, OPEN_LINE))
+            || (state[BLOCKED] >= 12 && FindPass(obj, mon, dir, TURN_BACK))) {
             state[WAIT_FRAMES] = 0;
-        } else if (state[BLOCKED] >= 4 && FindPass(obj, mon, dir, -stride)) {
-            state[WESTBOUND] ^= 1;
-        } else {
-            return;
+            state[BLOCKED] = 0;
         }
-        state[BLOCKED] = 0;
         return;
     }
     Follow(obj, mon);
     state[BLOCKED] = 0;
-    if (jump) {
-        // Walk west along the foot of the ledge to (594, 402). Reuse the
-        // detour stack so the normal obstacle checks still apply below.
-        state[AIM] = REJOIN;
-        state[COUNT] = 3;
-        state[STEPS] = state[STEPS + 1] = state[STEPS + 2] = WEST;
-        dir = SOUTH;
-    } else if (state[COUNT]) {
+    if (state[COUNT])
         state[COUNT]--;
-    }
+    else if (jump)
+        state[AIM]++; // from the ledge to the landing
     state[TRAINER_DONE] = 0;
     RunStep(obj, dir, jump);
 }
