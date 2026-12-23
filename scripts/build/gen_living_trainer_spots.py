@@ -2,11 +2,16 @@
 """Find the lines that runners follow and where other living trainers can start: patches of
 grass, clear rows for two duelists and headbutt trees with room beside them.
 
+Writes one file for all maps, which the game reads one map at a time. To add a map, add it to
+MAPS. The file starts with the offset of every map header's part, or 0 if it has none.
+
 Reads the original ROM, data/Headbutt.c and scripts/build/patch_apricorn_trees.py. The result only
 depends on those, so make runs this again only when one of them changes. The event patch
-checks the header against the final event list with check_events().
+checks the result against the final event list with check_events().
 """
+from collections import namedtuple
 from heapq import heappop, heappush
+from itertools import permutations
 from pathlib import Path
 import re
 import struct
@@ -21,9 +26,11 @@ from patch_zone_event_r32pc_rod_guru import parse_zone_event
 from patch_apricorn_trees import PLACEMENTS, TREE_SCRIPT
 from route29_vanilla_npcs import VANILLA_NPCS
 
-OUT = ROOT / "include/constants/generated/living_trainer_spots.h"
+OUT = ROOT / "build/living_trainer_places.bin"
 HEADBUTT = ROOT / "data/Headbutt.c"
-MAP_R29, EVENTS_R29, TREES_R29 = 33, 30, "route29"
+MAP_HEADERS = 540
+LINE_BYTES = int(re.search(r"LIVING_TRAINER_LINE_BYTES = (\d+)",
+                           (ROOT / "include/living_trainers.h").read_text(encoding="utf-8"))[1])
 
 GRASS = 0x0002
 # Ledges, by the direction in STEPS that they can be jumped in.
@@ -38,10 +45,34 @@ SMALLEST_DUEL_AREA = 12
 BORDER = 4
 STEPS = ((0, -1), (0, 1), (-1, 0), (1, 0))
 
-# Both ends of the runners' lines are at least 14 tiles past the route's borders,
-# so runners are removed before they get there.
-EAST_END, WEST_END = (686, 400), (560, 402)
-LINES = 3
+# events: the zone event member.
+# trees: the map's name in data/Headbutt.c.
+# removed: object IDs of original NPCs that the event patch removes.
+# exits: where the lines of runners end and start, for each way out of the map. Runners who turn
+#   back use a line to another exit, by its place in this list.
+#   At a border, put them at least 14 tiles past it, so that runners are removed before they get
+#   there. At a door they are the warp's own tile, and runners come and go in full view. If it is
+#   two tiles wide, use one for each direction.
+# swim: a tile test for water that lines may cross because nobody sees it.
+Exit = namedtuple("Exit", "end start door")
+Map = namedtuple("Map", "events trees removed exits swim")
+
+
+def border(x, z):
+    return Exit((x, z), (x, z), False)
+
+
+def door(end, start=None):
+    return Exit(end, start or end, True)
+
+
+MAPS = {
+    # Route 29: east, west and the gate to Route 46. The eastern end crosses a pond.
+    33: Map(30, "route29", VANILLA_NPCS, (border(686, 400), border(560, 402), door((627, 389), (626, 389))),
+            lambda x, z: x > 680),
+}
+# Lines from each border to each other one, and between a door and any other exit.
+LINES, DOOR_LINES = 3, 2
 # Extra steps that a line may take to avoid one tile of grass, and to avoid a turn.
 GRASS_COST, TURN_COST = 3, 0.6
 # The same for a tile on or next to an earlier line, to make the lines differ.
@@ -99,7 +130,7 @@ def beside(tiles):
     return {(x + dx, z + dz) for x, z in tiles for dx, dz in STEPS} | set(tiles)
 
 
-def find_line(tiles, blocked, start, end, extra):
+def find_line(tiles, blocked, start, end, extra, swim):
     """Return every tile of the cheapest line, including the ledges it jumps over."""
     queue, came_from = [(0, start, -1, None)], {}
     while queue:
@@ -114,9 +145,7 @@ def find_line(tiles, blocked, start, end, extra):
             if LEDGES.get(tiles.get(after)) == step:
                 after, total = (after[0] + dx, after[1] + dz), total + 1
             value = tiles.get(after)
-            # Off screen, the eastern end crosses a pond.
-            swim = value == WATER and after[0] > EAST_END[0] - 6
-            if after in blocked or not (swim or value in GROUND or value == GRASS):
+            if after != end and (after in blocked or not (value == WATER and swim(*after) or value in GROUND or value == GRASS)):
                 continue
             total += GRASS_COST * (value == GRASS) + TURN_COST * (facing not in (-1, step))
             heappush(queue, (total + extra.get(after, 0), after, step, (tile, facing)))
@@ -131,14 +160,16 @@ def find_line(tiles, blocked, start, end, extra):
     return line[::-1]
 
 
-def runner_lines(tiles, around, blocked):
-    """Return LINES different lines going west, then as many going east."""
+def runner_lines(tiles, around, blocked, config):
+    """Return different lines between every two exits, each with the exit it leads to.
+
+    The lines between borders come first."""
     lines = []
-    for start, end in ((EAST_END, WEST_END), (WEST_END, EAST_END)):
+    for start, end in sorted(permutations(config.exits, 2), key=lambda pair: pair[0].door or pair[1].door):
         extra = {}
-        for _ in range(LINES):
-            line = find_line(around, blocked, start, end, extra)
-            lines.append(line)
+        for _ in range(DOOR_LINES if start.door or end.door else LINES):
+            line = find_line(around, blocked, start.start, end.end, extra, config.swim)
+            lines.append((config.exits.index(end), line))
             # They all share the way in and out of the route.
             xs = [x for x, _ in tiles]
             extra |= {tile: USED_COST for tile in beside(line) if min(xs) + 2 <= tile[0] <= max(xs) - 2}
@@ -242,13 +273,20 @@ def duel_areas(rows, vertical):
     return rectangles(fits, SMALLEST_DUEL_AREA)
 
 
-def find_spots():
-    rom = NintendoDSRom.fromFile(ROOT / "rom.nds")
-    tiles, around = load_tiles(rom, MAP_R29)
-    data = ndspy.narc.NARC(rom.getFileByName("a/0/3/2")).files[EVENTS_R29]
-    events = event_tiles(data, VANILLA_NPCS) | added_trees(data, EVENTS_R29)
-    lines = runner_lines(tiles, around, events)
-    path = {tile for line in lines for tile in line}
+def door_tiles(config):
+    return {tile for way in config.exits if way.door for tile in (way.end, way.start)}
+
+
+def find_spots(rom, header, config):
+    tiles, around = load_tiles(rom, header)
+    data = ndspy.narc.NARC(rom.getFileByName("a/0/3/2")).files[config.events]
+    events = event_tiles(data, config.removed) | added_trees(data, config.events)
+    warps = parse_zone_event(data)[2]
+    warps = {struct.unpack_from("<2H", warps, i) for i in range(0, len(warps), 12)}
+    if not door_tiles(config) <= warps:
+        raise ValueError(f"Map {header} has no warp at {sorted(door_tiles(config) - warps)}")
+    lines = runner_lines(tiles, around, events, config)
+    path = {tile for _, line in lines for tile in line}
     open_tiles = {t for t, value in tiles.items() if value in GROUND | {GRASS}}
     walkable = reachable(next(t for t in sorted(path) if t in open_tiles), open_tiles) - events
     grass = {t for t in walkable if tiles[t] == GRASS}
@@ -266,10 +304,10 @@ def find_spots():
                 rows[vertical].append((x, z))
 
     # Runners can go around a headbutter, but not where they jump over a ledge.
-    ground -= {before for line in lines for before, tile in zip(line, line[1:]) if around[tile] in LEDGES}
+    ground -= {before for _, line in lines for before, tile in zip(line, line[1:]) if around[tile] in LEDGES}
     # The Pokemon stands next to the tree, with its trainer on one side and room
     # for a wild one on the other. Which side is which does not matter.
-    trees, beside_trees = headbutt_trees(TREES_R29), []
+    trees, beside_trees = headbutt_trees(config.trees), []
     for x, z in sorted(ground):
         for facing, (dx, dz) in enumerate(STEPS):
             row = [(x - dz, z - dx), (x, z), (x + dz, z + dx)]
@@ -278,54 +316,74 @@ def find_spots():
     return grass_areas(grass), duel_areas(rows[0], False), duel_areas(rows[1], True), beside_trees, lines
 
 
-def check_events(data):
-    """Stop the build if anything stands where the header puts living trainers."""
-    header = OUT.read_text(encoding="utf-8")
+def pack_map(header, doors, grass, across, down, trees, lines):
+    """Pack one map as LivingTrainerMap in include/living_trainers.h, then its places."""
+    starts, parts = b"", b""
+    for exit_id, line in lines:
+        packed = bytes(pack_line(line) + [0])
+        (x, z), to_door = line[0], line[-1] in doors
+        starts += struct.pack("<3H", x | (line[0] in doors) << 15, z | to_door << 15, exit_id << 12 | 6 * len(lines) + len(parts))
+        parts += packed
+        if len(line) > 256:
+            raise ValueError(f"A line on map {header} has more than 255 steps")
+    body = starts + parts + bytes(len(parts) % 2)
+    if len(body) > LINE_BYTES:
+        raise ValueError(f"The lines of map {header} take {len(body)} bytes. LIVING_TRAINER_LINE_BYTES is {LINE_BYTES}")
+    head = struct.pack("<2H6B", header, 10 + len(body), len(lines), len(grass), len(across), len(down), len(trees), 0)
+    places = b"".join(struct.pack("<2H2B", *area) for area in grass + across + down)
+    return head + body + places + b"".join(struct.pack("<2H", x, z | facing << 14) for x, z, facing in trees)
 
-    def rows(name):
-        body = re.search(rf"{name}\[\] = \{{(.*?)^}};", header, re.S | re.M)[1]
-        return [tuple(map(int, row.split(", "))) for row in re.findall(r"\{(.*?)}", body)]
-    areas = [area_tiles(area) for area in rows("sGrassAreas") + rows("sDuelAreas")]
-    areas += [area_tiles((x - 1, z, 3, 1) if facing < 2 else (x, z - 1, 1, 3))
-              for x, z, facing in rows("sHeadbuttTrees")]
-    for i, body in enumerate(re.findall(r"sRunnerLine\d\[\] = \{(.*?), 0}", header)):
-        x, z = EAST_END if i < LINES else WEST_END
-        for part in map(int, body.split(", ")):
-            dx, dz = STEPS[part >> 6]
-            areas.append({(x + n * dx, z + n * dz) for n in range((part & 0x3F) + 1)})
-            x, z = x + (part & 0x3F) * dx, z + (part & 0x3F) * dz
-    for area in areas:
-        blocked = area & event_tiles(data)
+
+def unpack_map(data, header):
+    """Return what pack_map() was given, with every line as a list of tiles, or None."""
+    start = struct.unpack_from("<I", data, 4 * header)[0]
+    if not start:
+        return None
+    _, places, count, *areas, trees, _ = struct.unpack_from("<2H6B", data, start)
+    lines = []
+    for i in range(count):
+        x, z, part = struct.unpack_from("<3H", data, start + 10 + 6 * i)
+        line, at = [(x & 0x7FFF, z & 0x7FFF)], start + 10 + (part & 0xFFF)
+        while data[at]:
+            dx, dz = STEPS[data[at] >> 6]
+            for _ in range(data[at] & 0x3F):
+                line.append((line[-1][0] + dx, line[-1][1] + dz))
+            at += 1
+        lines.append((part >> 12, line))
+    at, found = start + places, []
+    for number in areas:
+        found.append([struct.unpack_from("<2H2B", data, at + 6 * i) for i in range(number)])
+        at += 6 * number
+    beside_trees = [(x, z & 0x3FFF, z >> 14) for x, z in struct.iter_unpack("<2H", data[at:at + 4 * trees])]
+    return *found, beside_trees, lines
+
+
+def check_events(header, events):
+    """Stop the build if anything stands where living trainers can."""
+    grass, across, down, trees, lines = unpack_map(OUT.read_bytes(), header)
+    areas = [area_tiles(area) for area in grass + across + down]
+    areas += [area_tiles((x - 1, z, 3, 1) if facing < 2 else (x, z - 1, 1, 3)) for x, z, facing in trees]
+    # Lines may end at a door, which is a warp.
+    for area in areas + [set(line[1:-1]) for _, line in lines]:
+        blocked = area & event_tiles(events)
         if blocked:
             raise ValueError(f"Living trainers could stand on {sorted(blocked)}. See {Path(__file__).name}")
 
 
 def main():
-    grass, across, down, trees, lines = find_spots()
-
-    def table(name, areas):
-        return f"static const LivingTrainerArea {name}[] = {{\n" + "".join(
-            f"    {{{x}, {z}, {w}, {h}}},\n" for x, z, w, h in areas) + "};\n"
+    rom = NintendoDSRom.fromFile(ROOT / "rom.nds")
+    index, maps = [0] * MAP_HEADERS, b""
+    for header, config in MAPS.items():
+        spots = find_spots(rom, header, config)
+        maps += bytes(len(maps) % 4)
+        index[header] = 4 * MAP_HEADERS + len(maps)
+        maps += pack_map(header, door_tiles(config), *spots)
+        grass, across, down, trees, lines = spots
+        print(f"living trainer places, map {header}: {len(grass)} grass areas, {len(across)} + {len(down)} duel areas, "
+              f"{len(trees)} places beside trees, runner lines of {[len(line) - 1 for _, line in lines]} steps")
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    text = ("// Generated by scripts/build/gen_living_trainer_spots.py. Do not edit.\n"
-            "// Rectangles as x, z, width and height.\n\n"
-            + table("sGrassAreas", grass)
-            + "\n// Every row of four tiles is clear, first those going east, then south.\n"
-            + f"#define DUEL_AREAS_EAST {len(across)}\n" + table("sDuelAreas", across + down)
-            + "\n// Where a Pokemon can headbutt a tree, as x, z and the direction of the tree.\n"
-            "static const LivingTrainerTree sHeadbuttTrees[] = {\n"
-            + "".join(f"    {{{x}, {z}, {facing}}},\n" for x, z, facing in trees) + "};\n"
-            + "\n// The runners' lines, first those going west, then east. Each byte is a straight part,\n"
-            "// with the direction in the top two bits and the length below. Ledges count as a tile.\n"
-            f"#define LINES_WEST {LINES}\n#define LONGEST_LINE {max(map(len, lines)) - 1}\n"
-            f"static const u16 sLineStarts[2][2] = {{{{{EAST_END[0]}, {EAST_END[1]}}}, {{{WEST_END[0]}, {WEST_END[1]}}}}};\n"
-            + "".join(f"static const u8 sRunnerLine{i}[] = {{{', '.join(map(str, pack_line(line)))}, 0}};\n"
-                      for i, line in enumerate(lines))
-            + "static const u8 *const sRunnerLines[] = {"
-            + ", ".join(f"sRunnerLine{i}" for i in range(len(lines))) + "};\n")
-    OUT.write_text(text, encoding="utf-8", newline="\n")
-    print(f"living trainer spots: {len(grass)} grass areas, {len(across)} + {len(down)} duel areas, {len(trees)} places beside trees, "
-          f"runner lines of {[len(line) - 1 for line in lines]} steps")
+    # The game always reads a whole LivingTrainerMap, so leave room after the last one.
+    OUT.write_bytes(struct.pack(f"<{MAP_HEADERS}I", *index) + maps + bytes(10 + LINE_BYTES))
 
 
 if __name__ == "__main__":

@@ -13,12 +13,13 @@ MSG_BEATEN equ 54
 // One script for each line of dialogue. The script number is stored with the
 // trainer, so the line belongs to them. Keep the order in step with the SCRIPT_
 // ranges in src/field/route29_runner.c and SCRIPTS in patch_route29_runner.py.
-// Trainers with as many Badges as the player offer a battle instead.
+// Trainers with as many Badges as the player offer a battle instead. The
+// living_trainer command also turns them to the player, because faceplayer
+// assumes that the player looks straight at them.
 .macro talk,file,message
 .create file, 0
     play_se SEQ_SE_DP_SELECT
     lockall
-    faceplayer
     living_trainer LIVING_TRAINER_TALK
     compare VAR_SPECIAL_RESULT, 1
     goto_if_eq offer
@@ -42,7 +43,6 @@ offer:
     compare VAR_SPECIAL_RESULT, 0
     goto_if_eq lost
     lockall
-    faceplayer
     living_trainer LIVING_TRAINER_BEATEN
     npc_msg MSG_WON
     goto finish
@@ -63,12 +63,20 @@ lost:
 .close
 .endmacro
 
-// Trainers in a battle keep their eyes on it.
-.macro battle,file,message
+// Trainers in a battle keep their eyes on it. Those who would battle the player
+// say that they are busy.
+.macro battle,file,message,busyMessage
 .create file, 0
     play_se SEQ_SE_DP_SELECT
     lockall
+    living_trainer LIVING_TRAINER_TALK
+    compare VAR_SPECIAL_RESULT, 1
+    goto_if_eq busy
     npc_msg message
+    goto finish
+busy:
+    npc_msg busyMessage
+finish:
     wait_button_or_walk_away
     closemsg
     releaseall
@@ -91,16 +99,16 @@ talk "build/route29_line_18.bin", 27
 talk "build/route29_line_19.bin", 23
 
 // The same four people battling a wild Pokemon
-battle "build/route29_line_20.bin", 31
-battle "build/route29_line_21.bin", 32
-battle "build/route29_line_22.bin", 33
-battle "build/route29_line_23.bin", 28
+battle "build/route29_line_20.bin", 31, 55
+battle "build/route29_line_21.bin", 32, 56
+battle "build/route29_line_22.bin", 33, 55
+battle "build/route29_line_23.bin", 28, 56
 
 // Battling each other
-battle "build/route29_line_24.bin", 29
-battle "build/route29_line_25.bin", 30
-battle "build/route29_line_26.bin", 35
-battle "build/route29_line_27.bin", 36
+battle "build/route29_line_24.bin", 29, 57
+battle "build/route29_line_25.bin", 30, 58
+battle "build/route29_line_26.bin", 35, 57
+battle "build/route29_line_27.bin", 36, 58
 
 // Headbutting a tree
 talk "build/route29_line_28.bin", 37
@@ -109,7 +117,7 @@ talk "build/route29_line_30.bin", 39
 talk "build/route29_line_31.bin", 40
 
 // The same four people battling what fell out
-battle "build/route29_line_32.bin", 41
-battle "build/route29_line_33.bin", 42
-battle "build/route29_line_34.bin", 43
-battle "build/route29_line_35.bin", 44
+battle "build/route29_line_32.bin", 41, 56
+battle "build/route29_line_33.bin", 42, 55
+battle "build/route29_line_34.bin", 43, 56
+battle "build/route29_line_35.bin", 44, 55

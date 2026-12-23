@@ -298,7 +298,6 @@ $(BUILD)/wild_berry_hold.o: $(C_SUBDIR)/wild_berry_hold.c $(WILD_SPECIES_HELD_H)
 -include $(BUILD)/wild_berry_hold.d
 
 $(BUILD)/field/wild_level_caps_data.o: $(WILD_LEVEL_CAPS_H)
-$(BUILD)/field/route29_runner.o: $(LIVING_TRAINER_SPOTS_H)
 
 define ASM_OBJ_INC_DEFINE
 # these should have similar dependency scanning, but we do not currently use them in a way conducive to it
@@ -599,6 +598,9 @@ move_narc: $(NARC_FILES)
 
 	@echo "ecology compat blob:"
 	cp $(ECOLOGY_COMPAT_BIN) $(ECOLOGY_COMPAT_TARGET)
+
+	@echo "living trainer places:"
+	cp $(LIVING_TRAINER_PLACES_BIN) $(LIVING_TRAINER_PLACES_TARGET)
 
 update_machine_moves: $(VENV_ACTIVATE)
 	$(PYTHON) scripts/build/update_machine_moves.py --descriptions --sprites

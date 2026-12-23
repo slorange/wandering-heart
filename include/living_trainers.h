@@ -28,7 +28,7 @@ typedef struct {
     u16 away;  // frames since the player left the map
     u8 encounters; // which wild Pokemon the map has, once checked
     u8 cooldown;
-    u8 spawnTimer; // frames until the next runner may appear
+    u16 spawnTimer; // frames until the next runner may appear
     u8 team; // picks the team of the living trainer in the current battle, or 0
     u16 marks; // which trainers have an exclamation mark, by ID
     LivingTrainer trainers[LIVING_TRAINERS_MAX];
@@ -45,6 +45,32 @@ typedef struct {
     u16 z : 14;
     u16 tree : 2; // direction from this tile to the tree
 } LivingTrainerTree;
+
+// A line that runners follow, from one way out of the map to another.
+typedef struct {
+    u16 x : 15; // first tile
+    u16 fromDoor : 1;
+    u16 z : 15;
+    u16 toDoor : 1;
+    u16 parts : 12; // where its straight parts start in LivingTrainerMap.bytes
+    u16 exit : 4;   // the way out it leads to
+} LivingTrainerLine;
+
+// The start of each map's part of the file. Runners need the lines all the time,
+// so this stays loaded. The places follow it and are only read to roll people.
+enum { LIVING_TRAINER_LINE_BYTES = 512 };
+typedef struct {
+    u16 mapId;
+    u16 places; // where the places start: areas of grass, duel areas going east,
+                // duel areas going south, then trees
+    u8 lineCount, grassAreas, duelAreasEast, duelAreasSouth, trees, unused;
+    union {
+        // Each straight part is a byte, with the direction in the top two bits
+        // and the length below. Ledges count as a tile. A line ends with 0.
+        LivingTrainerLine lines[LIVING_TRAINER_LINE_BYTES / 6];
+        u8 bytes[LIVING_TRAINER_LINE_BYTES];
+    };
+} LivingTrainerMap;
 
 // Resident, so it survives battles, menus and other maps. It is not saved.
 extern LivingTrainerRoster gLivingTrainers;

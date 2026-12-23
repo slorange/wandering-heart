@@ -21,7 +21,7 @@ u8 LONG_CALL MapHeader_GetWildEncounterBank(u32 mapId);
 #include "encounter_overlay.h"
 #include "encounter.h"
 #include "constants/generated/ecology_compat.h"
-#include "constants/generated/living_trainer_spots.h"
+#include "constants/file.h"
 #include "script.h"
 
 // One entry of a map's event list.
@@ -37,6 +37,9 @@ void LONG_CALL MapObject_Remove(LocalMapObject *obj);
 
 enum { NORTH, SOUTH, WEST, EAST };
 enum { RUN_NORTH = 0x10, JUMP_NORTH_TWO = 0x38 };
+// Set while a character is in a doorway but not to be seen, because they went
+// in or have not come out yet.
+enum { INSIDE = MAPOBJECTFLAG_UNK9 };
 static const s8 sDX[] = {0, 0, -1, 1};
 static const s8 sDZ[] = {-1, 1, 0, 0};
 static const u8 sRight[] = {EAST, WEST, NORTH, SOUTH};
@@ -49,7 +52,7 @@ static const u8 sLedges[] = {0x3A, 0x3B, 0x39, 0x38};
 enum { RADIUS = 5, WIDTH = 2 * RADIUS + 1, CENTER = RADIUS * WIDTH + RADIUS, MAX_STEPS = 16 };
 enum { OWN_LINE, OPEN_LINE, TURN_BACK, NO_SCORE = -0x100 };
 enum { AIM, LINE, WAIT_FRAMES, BLOCKED, COUNT, STEPS, TRAINER_DONE = 13 };
-_Static_assert(STEPS + MAX_STEPS / 4 <= TRAINER_DONE && LONGEST_LINE < 256, "runners need more state");
+_Static_assert(STEPS + MAX_STEPS / 4 <= TRAINER_DONE, "runners need more state");
 
 // Trainers searching the grass have no path. They reuse the runners' state
 // bytes for a direction, the steps left before turning and the line's length.
@@ -101,8 +104,8 @@ enum {
 // changing the IDs or scripts. A continued game then replaces characters from an
 // older version. For trainers, the rest of param[1] holds their Badge count,
 // whether the player beat them and which team they have. Leave the top bit clear.
-enum { LAYOUT = 3, TAG_LAYOUT = 7, TAG_BADGES = 3, TAG_BEATEN = 1 << 8, TAG_TEAM = 9, TEAMS = 64 };
-enum { MAX_BADGES = 16 };
+enum { LAYOUT = 4, TAG_LAYOUT = 7, TAG_BADGES = 3, TAG_BEATEN = 1 << 8, TAG_TEAM = 9, TEAMS = 64 };
+enum { MAX_BADGES = 16, MATCH_ODDS = 4 };
 
 // The first lines that offer a battle: with no Badges, one Badge, then OFFERS
 // lines for more.
@@ -225,6 +228,26 @@ BOOL FieldPokemon_IsShiny(LocalMapObject *obj)
         && (obj->param[2] & 1);
 }
 
+// The current map's lines and how many places it has, and where they are in the
+// file. Offset 0 means that the map has no living trainers.
+static LivingTrainerMap sMap __attribute__((section(".data"))) = {0};
+static u32 sMapOffset __attribute__((section(".data"))) = 0;
+
+// Read them once for each map. Overlay 131 starts over with every field reload.
+static BOOL LoadMap(u32 mapId)
+{
+    if (sMap.mapId != mapId) {
+        ReadFromNarcMemberByIdPair(&sMapOffset, ARC_CODE_ADDONS, CODE_ADDON_LIVING_TRAINER_PLACES,
+            mapId * sizeof(sMapOffset), sizeof(sMapOffset));
+        sMap.lineCount = 0;
+        if (sMapOffset)
+            ReadFromNarcMemberByIdPair(&sMap, ARC_CODE_ADDONS, CODE_ADDON_LIVING_TRAINER_PLACES,
+                sMapOffset, sizeof(sMap));
+        sMap.mapId = mapId;
+    }
+    return sMapOffset != 0;
+}
+
 // A tile of a runner's line.
 typedef struct {
     const u8 *part; // the straight part it is on
@@ -234,9 +257,9 @@ typedef struct {
 
 static LineTile FirstTile(int line)
 {
-    const u16 *start = sLineStarts[line >= LINES_WEST];
-    const u8 *part = sRunnerLines[line];
-    return (LineTile){part, *part & 0x3F, 0, start[0], start[1]};
+    const LivingTrainerLine *start = &sMap.lines[line];
+    const u8 *part = &sMap.bytes[start->parts];
+    return (LineTile){part, *part & 0x3F, 0, start->x, start->z};
 }
 
 static BOOL NextTile(LineTile *tile)
@@ -268,10 +291,11 @@ static int PlayerBadges(void)
     return PlayerProfile_CountBadges(Sav2_PlayerData_GetProfileAddr(SaveBlock2_get()));
 }
 
-// Roll 0 to 16 Badges. The player's own count is twice as likely as the others.
+// Roll 0 to 16 Badges. The player's own count is four times as likely as the
+// others.
 static int RollTag(void)
 {
-    int badges = Random(MAX_BADGES + 2);
+    int badges = Random(MAX_BADGES + MATCH_ODDS);
     if (badges > MAX_BADGES)
         badges = PlayerBadges();
     return LAYOUT | badges << TAG_BADGES | Random(TEAMS) << TAG_TEAM;
@@ -393,11 +417,11 @@ static LivingTrainer *RollTrainer(void *manager, int id, int script, int x, int 
 _Static_assert(LINES >= 4, "everyone needs their own line");
 
 // Place a searcher in a random grass area where nobody is yet.
-static void RollSearcher(void *manager, int id)
+static void RollSearcher(void *manager, int id, const LivingTrainerArea *areas)
 {
-    int first = Random(NELEMS(sGrassAreas));
-    for (int i = 0; i < (int)NELEMS(sGrassAreas); i++) {
-        const LivingTrainerArea *area = &sGrassAreas[(first + i) % NELEMS(sGrassAreas)];
+    int first = Random(sMap.grassAreas);
+    for (int i = 0; i < sMap.grassAreas; i++) {
+        const LivingTrainerArea *area = &areas[(first + i) % sMap.grassAreas];
         BOOL taken = FALSE;
         for (int other = FIRST_REGULAR; other < FIRST_ID + TRAINERS; other++) {
             const LivingTrainer *trainer = Record(other);
@@ -418,11 +442,12 @@ static void RollSearcher(void *manager, int id)
 }
 
 // Place two duelists and their Pokemon in a clear row, away from other pairs.
-static void RollDuel(void *manager, int id)
+static void RollDuel(void *manager, int id, const LivingTrainerArea *areas)
 {
-    for (int tries = 0; tries < 16; tries++) {
-        int area = Random(NELEMS(sDuelAreas));
-        int x, z, dir = PickRow(&sDuelAreas[area], area >= DUEL_AREAS_EAST, &x, &z);
+    int count = sMap.duelAreasEast + sMap.duelAreasSouth;
+    for (int tries = 0; count && tries < 16; tries++) {
+        int area = Random(count);
+        int x, z, dir = PickRow(&areas[area], area >= sMap.duelAreasEast, &x, &z);
         if (IsAnyoneNear(x, z, SPREAD))
             continue;
         RollTrainer(manager, id, SCRIPT_DUEL, x, z, dir);
@@ -433,10 +458,10 @@ static void RollDuel(void *manager, int id)
 
 // Place a headbutter's Pokemon next to a tree, with its trainer on one side and
 // room for a wild one on the other.
-static void RollHeadbutter(void *manager, int id)
+static void RollHeadbutter(void *manager, int id, const LivingTrainerTree *trees)
 {
-    for (int tries = 0; tries < 16; tries++) {
-        const LivingTrainerTree *spot = &sHeadbuttTrees[Random(NELEMS(sHeadbuttTrees))];
+    for (int tries = 0; sMap.trees && tries < 16; tries++) {
+        const LivingTrainerTree *spot = &trees[Random(sMap.trees)];
         if (IsAnyoneNear(spot->x, spot->z, SPREAD))
             continue;
         int side = sRight[spot->tree] ^ (gf_rand() & 1);
@@ -452,6 +477,13 @@ static void RollHeadbutter(void *manager, int id)
 // two searchers and two duels, plus one or two headbutters.
 static void RollRegulars(void *manager)
 {
+    int areas = sMap.grassAreas + sMap.duelAreasEast + sMap.duelAreasSouth;
+    if (!areas && !sMap.trees)
+        return;
+    LivingTrainerArea *grass = AllocAndReadFromNarcMemberByIdPair(ARC_CODE_ADDONS, CODE_ADDON_LIVING_TRAINER_PLACES,
+        HEAPID_DEFAULT, sMapOffset + sMap.places, areas * sizeof(LivingTrainerArea) + sMap.trees * sizeof(LivingTrainerTree));
+    if (!grass)
+        return;
     int mix = Random(3);
     int searchers = 4 - mix, duels = mix == 2 ? 2 : 1, headbutters = 1 + Random(2);
     for (int id = FIRST_REGULAR; id < FIRST_ID + TRAINERS; id++) {
@@ -467,7 +499,7 @@ static void RollRegulars(void *manager)
     // Place duels first, because they keep their distance from everyone.
     for (int id = FIRST_ID + TRAINERS - 2; id >= FIRST_REGULAR; id -= 2) {
         if (duels > 0 && !Record(id)->gfxId && !Record(id + 1)->gfxId) {
-            RollDuel(manager, id);
+            RollDuel(manager, id, grass + sMap.grassAreas);
             duels--;
         }
     }
@@ -475,13 +507,14 @@ static void RollRegulars(void *manager)
         if (Record(id)->gfxId)
             continue;
         if (headbutters > 0) {
-            RollHeadbutter(manager, id);
+            RollHeadbutter(manager, id, (LivingTrainerTree *)(grass + areas));
             headbutters--;
         } else if (searchers > 0) {
-            RollSearcher(manager, id);
+            RollSearcher(manager, id, grass);
             searchers--;
         }
     }
+    sys_FreeMemoryEz(grass);
 }
 
 // Ignore only the object collision on our partner's tile. The paired step
@@ -502,8 +535,8 @@ static BOOL IsLedge(LocalMapObject *obj, int x, int z, int dir)
 //            one that leaves the fewest steps in total, and the furthest one if
 //            several do. A detour that already leads the right way never goes back.
 // OPEN_LINE: another line that is clear for as far as this can see, preferably
-//            one in the same direction.
-// TURN_BACK: any line going the other way.
+//            one to the same exit.
+// TURN_BACK: any line to another exit.
 static BOOL FindPass(LocalMapObject *obj, LocalMapObject *mon, int facing, int mode)
 {
     u8 *state = obj->unkD8;
@@ -539,8 +572,8 @@ static BOOL FindPass(LocalMapObject *obj, LocalMapObject *mon, int facing, int m
 
     int own = state[LINE], first = mode == OWN_LINE ? state[AIM] + !state[COUNT] : 0;
     int best = NO_SCORE, goal = CENTER;
-    for (int line = 0; line < (int)NELEMS(sRunnerLines); line++) {
-        BOOL sameWay = (line < LINES_WEST) == (own < LINES_WEST);
+    for (int line = 0; line < sMap.lineCount; line++) {
+        BOOL sameWay = sMap.lines[line].exit == sMap.lines[own].exit;
         if (mode == TURN_BACK ? sameWay : (line == own) != (mode == OWN_LINE))
             continue;
         int lineBest = NO_SCORE, lineGoal = CENTER, aim = 0;
@@ -609,6 +642,7 @@ static LocalMapObject *Partner(LocalMapObject *obj)
 
 static void RunStep(LocalMapObject *obj, int dir, BOOL jump)
 {
+    obj->flags &= ~INSIDE;
     Runner_SetFacing(obj, dir);
     Runner_StartMovement(obj, (jump ? JUMP_NORTH_TWO : RUN_NORTH) + dir);
     obj->flags |= MAPOBJECTFLAG_SINGLE_MOVEMENT;
@@ -949,12 +983,34 @@ static BOOL CanAppear(LocalMapObject *player, int x, int z)
         && !(Runner_CheckTile(player, x, player->hCurr, z, NORTH) & ~1);
 }
 
+static BOOL IsOccupied(void *manager, int x, int z)
+{
+    const LocalMapObject *objects = *(LocalMapObject **)((u8 *)manager + 0x124);
+    int max = *(int *)((u8 *)manager + 4);
+    for (int i = 0; i < max; i++) {
+        if ((objects[i].flags & MAPOBJECTFLAG_ACTIVE) && objects[i].xCurr == x && objects[i].yCurr == z)
+            return TRUE;
+    }
+    return FALSE;
+}
+
 // Pick a random tile of a line, just out of view, from which a runner soon
-// passes the player. Return FALSE if the line has none.
+// passes the player. If the line starts at a door in view, use that instead.
+// Their Pokemon then starts on the same tile. Return FALSE if there is no place.
 static BOOL PickStart(LocalMapObject *player, int line, LineTile *start, LineTile *behind)
 {
     int found = 0;
     LineTile tile = FirstTile(line), last = tile;
+    if (sMap.lines[line].fromDoor && Within(player, tile.x, tile.z, HIDDEN_X - 1, HIDDEN_Z - 1)
+        && !Within(player, tile.x, tile.z, 2, 2)) {
+        void *manager = (void *)player->unkB4;
+        LineTile outside = tile;
+        NextTile(&outside);
+        if (IsOccupied(manager, tile.x, tile.z) || IsOccupied(manager, outside.x, outside.z))
+            return FALSE;
+        *start = *behind = tile;
+        return TRUE;
+    }
     for (; NextTile(&tile); last = tile) {
         // The Pokemon starts one tile behind.
         if (!Within(player, tile.x, tile.z, RUNNER_NEAR, RUNNER_NEAR)
@@ -974,20 +1030,20 @@ static BOOL PickStart(LocalMapObject *player, int line, LineTile *start, LineTil
     return found != 0;
 }
 
-// Have a runner appear on a random line, in either direction.
+// Have a runner appear on a random line.
 static BOOL SpawnRunner(void *manager, LocalMapObject *player, int id)
 {
-    // Half of the lines go each way. If this one is not near, try the next.
-    int line = Random(NELEMS(sRunnerLines)), tries = 0;
+    if (!sMap.lineCount)
+        return FALSE;
+    // If this line is not near, try the next.
+    int line = Random(sMap.lineCount), tries = 0;
     LineTile start, behind;
     while (!PickStart(player, line, &start, &behind)) {
-        if (++tries == NELEMS(sRunnerLines))
+        if (++tries == sMap.lineCount)
             return FALSE;
-        line = (line + 1) % NELEMS(sRunnerLines);
+        line = (line + 1) % sMap.lineCount;
     }
-    int facing = NORTH;
-    while (behind.x + sDX[facing] != start.x || behind.z + sDZ[facing] != start.z)
-        facing++;
+    int facing = *start.part >> 6;
     ObjectEvent event = MakeEvent(id, RollSprite(manager), SCRIPT_RUNNER + id - FIRST_ID, start.x, start.z, facing);
     event.param[1] = RollTag();
     LocalMapObject *runner = MapObject_CreateFromEvent(manager, &event, MAP_R29);
@@ -997,19 +1053,10 @@ static BOOL SpawnRunner(void *manager, LocalMapObject *player, int id)
     runner->unkD8[AIM] = start.index;
     runner->unkD8[LINE] = line;
     event = MakeEvent(id + TRAINERS, RollCompanion(), 0, behind.x, behind.z, facing);
-    MapObject_CreateFromEvent(manager, &event, MAP_R29);
+    LocalMapObject *mon = MapObject_CreateFromEvent(manager, &event, MAP_R29);
+    if (mon && start.index == 0)
+        mon->flags |= INSIDE;
     return TRUE;
-}
-
-static BOOL IsOccupied(void *manager, int x, int z)
-{
-    const LocalMapObject *objects = *(LocalMapObject **)((u8 *)manager + 0x124);
-    int max = *(int *)((u8 *)manager + 4);
-    for (int i = 0; i < max; i++) {
-        if ((objects[i].flags & MAPOBJECTFLAG_ACTIVE) && objects[i].xCurr == x && objects[i].yCurr == z)
-            return TRUE;
-    }
-    return FALSE;
 }
 
 static int GroupSize(int id)
@@ -1158,12 +1205,12 @@ static void RemoveOldLayout(void *manager)
     }
 }
 
-// Whether the player can battle this trainer now. Those who are already in a
-// battle are busy.
+// Whether this trainer would battle the player. Those who are already in a
+// battle say so when talked to.
 static BOOL WantsBattle(const LocalMapObject *obj)
 {
-    return IsTrainer(obj) && !IsDuelist(obj->scriptId) && !IsInWildBattle(obj->scriptId)
-        && !(obj->param[1] & TAG_BEATEN) && ((obj->param[1] >> TAG_BADGES) & 31) == PlayerBadges();
+    return IsTrainer(obj) && !(obj->flags & INSIDE) && !(obj->param[1] & TAG_BEATEN)
+        && ((obj->param[1] >> TAG_BADGES) & 31) == PlayerBadges();
 }
 
 // The exclamation mark that appears when a trainer spots the player. The game
@@ -1187,6 +1234,10 @@ void LONG_CALL FieldEffect_Delete(void *effect);
 int LONG_CALL MapObject_GetPriority(LocalMapObject *obj);
 BOOL LONG_CALL MapObject_Matches(LocalMapObject *obj, int id, int mapId);
 BOOL FieldEffects_HasRoom(const struct FieldEffects *effects);
+LocalMapObject *LONG_CALL MapObject_GetAt(void *manager, int x, int z, BOOL startingPlace);
+void LONG_CALL MapObject_FaceNow(LocalMapObject *obj, int direction);
+BOOL LONG_CALL Field_FindPersonInFront(FieldSystem *fsys, LocalMapObject **found);
+u32 LONG_CALL Field_FindOtherScript(FieldSystem *fsys);
 
 static void Mark_Update(void *effect, ExclamationMark *mark)
 {
@@ -1222,10 +1273,24 @@ static void AddMark(LocalMapObject *obj)
         gLivingTrainers.marks |= bit;
 }
 
+// Turn to the player, who may be a few tiles away and to the side.
+static void FacePlayer(LocalMapObject *obj)
+{
+    const LocalMapObject *player = GetMapObjectByID((void *)obj->unkB4, 0xFF);
+    if (!player || IsDuelist(obj->scriptId) || IsInWildBattle(obj->scriptId))
+        return;
+    int dx = player->xCurr - obj->xCurr, dz = player->yCurr - obj->yCurr;
+    int ax = dx < 0 ? -dx : dx, az = dz < 0 ? -dz : dz;
+    // On a diagonal, face the way the player faces, reversed.
+    BOOL sideways = ax == az ? player->curFacing >= WEST : ax > az;
+    MapObject_FaceNow(obj, sideways ? (dx < 0 ? WEST : EAST) : (dz < 0 ? NORTH : SOUTH));
+}
+
 // Script command living_trainer, for the trainer being talked to:
-// TALK sets the result to 1 if they offer a battle or 2 if they lost one, and
+// TALK sets the result to 1 if they want a battle or 2 if they lost one, and
 // the trainer entry, the Badge count and the offer in 0x8004 to 0x8006.
-// BATTLE picks their team and BEATEN records the player's win.
+// BATTLE picks their team and BEATEN records the player's win. TALK and BEATEN
+// turn them to the player unless they are busy.
 BOOL LivingTrainers_ScriptCommand(SCRIPTCONTEXT *ctx)
 {
     enum { TALK, BATTLE, BEATEN };
@@ -1236,6 +1301,8 @@ BOOL LivingTrainers_ScriptCommand(SCRIPTCONTEXT *ctx)
     if (!obj || !IsTrainer(obj))
         return FALSE;
     int team = (obj->param[1] >> TAG_TEAM) & (TEAMS - 1);
+    if (action != BATTLE)
+        FacePlayer(obj);
     if (action == BATTLE) {
         gLivingTrainers.team = team + 1;
     } else if (action == BEATEN) {
@@ -1254,13 +1321,103 @@ BOOL LivingTrainers_ScriptCommand(SCRIPTCONTEXT *ctx)
     return FALSE;
 }
 
+// Whether the player can talk across this tile. Trainers and Pokemon do not get in
+// the way, and neither do ledges. Objects such as trees do.
+static BOOL CanTalkAcross(LocalMapObject *player, int x, int z, int dir)
+{
+    enum { TERRAIN = 2 | 8, LEDGES = 0x38, FOLLOWER = 253 };
+    if ((GetMetatileBehaviorAt(Runner_GetFieldSystem(player), x, z) & ~3) != LEDGES
+        && (Runner_CheckTile(player, x, player->hCurr, z, dir) & TERRAIN))
+        return FALSE;
+    const LocalMapObject *obj = MapObject_GetAt((void *)player->unkB4, x, z, FALSE);
+    return !obj || obj->id == FOLLOWER || IsTrainer(obj) || IsPokemon(obj);
+}
+
+// Whether the player can talk along a path with one turn. The last tile is the trainer's.
+static BOOL CanTalkAlong(LocalMapObject *player, int firstDir, int first, int thenDir, int then)
+{
+    int x = player->xCurr, z = player->yCurr;
+    for (int n = 1; n < first + then; n++) {
+        int dir = n <= first ? firstDir : thenDir;
+        x += sDX[dir];
+        z += sDZ[dir];
+        if (!CanTalkAcross(player, x, z, dir))
+            return FALSE;
+    }
+    return TRUE;
+}
+
+// The closest trainer up to REACH tiles ahead of the player and REACH_SIDE to
+// either side. They move too fast to press A when they are right in front.
+static LocalMapObject *TrainerInReach(FieldSystem *fsys)
+{
+    enum { REACH = 4, REACH_SIDE = 2 };
+    LocalMapObject *player = GetMapObjectByID(fsys->mapObjectMan, 0xFF);
+    if (fsys->location->mapId != MAP_R29 || !player)
+        return NULL;
+    int dir = player->curFacing & 3;
+    for (int distance = 1; distance <= REACH + REACH_SIDE; distance++) {
+        // Straight ahead first, then one and two to each side.
+        for (int i = 0; i <= 2 * REACH_SIDE; i++) {
+            int side = (i + 1) / 2, ahead = distance - side;
+            if (ahead < 1 || ahead > REACH)
+                continue;
+            int turn = sRight[dir] ^ (i & 1);
+            LocalMapObject *obj = MapObject_GetAt(fsys->mapObjectMan,
+                player->xCurr + ahead * sDX[dir] + side * sDX[turn],
+                player->yCurr + ahead * sDZ[dir] + side * sDZ[turn], FALSE);
+            if (obj && IsTrainer(obj) && !(obj->flags & INSIDE) && obj->hCurr == player->hCurr
+                && (CanTalkAlong(player, dir, ahead, turn, side) || CanTalkAlong(player, turn, side, dir, ahead)))
+                return obj;
+        }
+    }
+    return NULL;
+}
+
+// These three wrap the game's handling of an A press, in the order it tries them.
+// Pressing A at a trainer's Pokemon, or their wild opponent, talks to the trainer.
+BOOL LivingTrainers_FindPersonInFront(FieldSystem *fsys, LocalMapObject **found)
+{
+    if (!Field_FindPersonInFront(fsys, found))
+        return FALSE;
+    LocalMapObject *obj = *found;
+    if (IsPokemon(obj)) {
+        int id = obj->id < FIRST_WILD ? obj->id - TRAINERS : obj->id - FIRST_WILD + FIRST_REGULAR;
+        LocalMapObject *trainer = GetMapObjectByID(fsys->mapObjectMan, id);
+        if (trainer && IsTrainer(trainer))
+            *found = obj = trainer;
+    }
+    return !(IsTrainer(obj) && (obj->flags & INSIDE));
+}
+
+// The last thing the game tries, after people, signs and the terrain.
+u32 LivingTrainers_FindOtherScript(FieldSystem *fsys)
+{
+    u32 script = Field_FindOtherScript(fsys);
+    if (script == 0xFFFF) {
+        const LocalMapObject *trainer = TrainerInReach(fsys);
+        if (trainer)
+            script = trainer->scriptId;
+    }
+    return script;
+}
+
+// Runs right after it with that script. The game passes no object.
+void LivingTrainers_StartOtherScript(FieldSystem *fsys, u16 script, void *obj)
+{
+    LocalMapObject *trainer = TrainerInReach(fsys);
+    if (trainer && trainer->scriptId == script)
+        obj = trainer;
+    EventSet_Script(fsys, script, obj);
+}
+
 // Decide who has map objects, and keep the records of everyone but the runners
 // up to date. ARRIVING means that the screen is still black.
 static void ManageTrainers(FieldSystem *fsys, BOOL arriving)
 {
     LivingTrainerRoster *roster = &gLivingTrainers;
     u32 mapId = fsys->location->mapId;
-    if (mapId != MAP_R29) {
+    if (!LoadMap(mapId)) {
         // Everyone is still there if the player soon returns.
         if (roster->mapId && ++roster->away >= FORGET_FRAMES)
             roster->mapId = 0;
@@ -1312,7 +1469,9 @@ static void ManageTrainers(FieldSystem *fsys, BOOL arriving)
         roster->spawnTimer--;
     for (int id = FIRST_ID; id < FIRST_ID + TRAINERS; id += GroupSize(id)) {
         if (shown & (1 << (id - FIRST_ID))) {
-            if (HideIfFar(manager, player, id, id < FIRST_REGULAR ? RUNNER_NEAR : NEAR))
+            // Runners who are inside, and whose Pokemon is too, go at any distance.
+            u32 flags = GetMapObjectByID(manager, id)->flags & (INSIDE | MAPOBJECTFLAG_SINGLE_MOVEMENT);
+            if (HideIfFar(manager, player, id, id >= FIRST_REGULAR ? NEAR : flags == INSIDE ? -1 : RUNNER_NEAR))
                 roster->cooldown = 2;
         } else if (id >= FIRST_REGULAR && !roster->cooldown
             && CanLiveHere(Record(id)->script, mapId)
@@ -1322,7 +1481,7 @@ static void ManageTrainers(FieldSystem *fsys, BOOL arriving)
     }
     if (arriving || roster->spawnTimer || roster->cooldown)
         return;
-    // Three to seven seconds apart. Try again soon if there is no room, or if
+    // Six to fourteen seconds apart. Try again soon if there is no room, or if
     // the path is not near the player.
     roster->spawnTimer = 15;
     if (runners >= RUNNERS_SHOWN || !HasRoom(manager, 1, 1))
@@ -1331,7 +1490,7 @@ static void ManageTrainers(FieldSystem *fsys, BOOL arriving)
     while (shown & (1 << (id - FIRST_ID)))
         id = id + 1 < FIRST_REGULAR ? id + 1 : FIRST_ID;
     if (SpawnRunner(manager, player, id))
-        roster->spawnTimer = 90 + (gf_rand() & 127);
+        roster->spawnTimer = 180 + (gf_rand() & 255);
 }
 
 // The field's main loop calls this once a frame, but only while the player can
@@ -1351,6 +1510,22 @@ void LivingTrainers_FieldLoad(FieldSystem *fsys)
     gLivingTrainers.marks = 0;
     gLivingTrainers.team = 0;
     ManageTrainers(fsys, TRUE);
+}
+
+// Have a runner in a doorway disappear, then their Pokemon follow them in.
+// ManageTrainers removes them once it has.
+static void GoInside(LocalMapObject *obj, LocalMapObject *mon)
+{
+    obj->flags |= INSIDE;
+    if (!mon)
+        return;
+    if (mon->xCurr == obj->xCurr && mon->yCurr == obj->yCurr) {
+        mon->flags |= INSIDE;
+        return;
+    }
+    Follow(obj, mon);
+    obj->flags |= MAPOBJECTFLAG_SINGLE_MOVEMENT;
+    obj->unkD8[TRAINER_DONE] = TRUE;
 }
 
 // Everyone is set up when they are created. Keep this entry, because base/arm9.bin holds a
@@ -1404,7 +1579,7 @@ void Route29Runner_Update(LocalMapObject *obj)
         return;
     }
 
-    if (state[LINE] >= NELEMS(sRunnerLines) || state[COUNT] > MAX_STEPS)
+    if (state[LINE] >= sMap.lineCount || state[COUNT] > MAX_STEPS)
         return;
     LocalMapObject *mon = Partner(obj);
     int dir;
@@ -1416,9 +1591,12 @@ void Route29Runner_Update(LocalMapObject *obj)
         while (tile.index < state[AIM] && NextTile(&tile))
             ;
         if (obj->xCurr == tile.x && obj->yCurr == tile.z) {
-            // At the end they are out of sight and about to be removed.
-            if (!NextTile(&tile))
+            // At a border they are out of sight and about to be removed.
+            if (!NextTile(&tile)) {
+                if (sMap.lines[state[LINE]].toDoor)
+                    GoInside(obj, mon);
                 return;
+            }
             state[AIM] = tile.index;
         }
         dir = obj->xCurr == tile.x ? (obj->yCurr > tile.z ? NORTH : SOUTH)
@@ -1441,10 +1619,18 @@ void Route29Runner_Update(LocalMapObject *obj)
             state[BLOCKED]++;
         if (state[BLOCKED] < 2)
             return;
+        LineTile door = FirstTile(state[LINE]);
+        BOOL inDoorway = sMap.lines[state[LINE]].fromDoor && obj->xCurr == door.x && obj->yCurr == door.z;
         // Every line may lead through the blocked spot. Wait there for a while
         // before turning back, which also lets two runners out of a dead end.
-        if (FindPass(obj, mon, dir, OWN_LINE)
-            || (state[BLOCKED] >= 4 && FindPass(obj, mon, dir, OPEN_LINE))
+        if (FindPass(obj, mon, dir, OWN_LINE)) {
+            state[WAIT_FRAMES] = 0;
+            state[BLOCKED] = 0;
+        } else if (inDoorway) {
+            // The player may want to use the door.
+            if (state[BLOCKED] >= 4)
+                GoInside(obj, mon);
+        } else if ((state[BLOCKED] >= 4 && FindPass(obj, mon, dir, OPEN_LINE))
             || (state[BLOCKED] >= 12 && FindPass(obj, mon, dir, TURN_BACK))) {
             state[WAIT_FRAMES] = 0;
             state[BLOCKED] = 0;

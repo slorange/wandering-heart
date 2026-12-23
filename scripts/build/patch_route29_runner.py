@@ -12,6 +12,7 @@ from patch_r32_outdoor_rod_guru import write_events
 from gen_living_trainer_spots import check_events
 from route29_vanilla_npcs import VANILLA_NPCS
 
+MAP_R29 = 33
 # Leftover tutorial trigger. The open-world intro skips the errand that arms it,
 # but its script needs objects 6 and 7, so remove it along with them.
 TUTORIAL_SCRIPT = 2
@@ -47,7 +48,7 @@ def main(mode, directory):
             raise ValueError("Route 29 tutorial trigger does not match")
         coords = b""
         write_events(path, bgs, objects, warps, coords)
-        check_events(path.read_bytes())
+        check_events(MAP_R29, path.read_bytes())
     else:
         raise ValueError(mode)
 

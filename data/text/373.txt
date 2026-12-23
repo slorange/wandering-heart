@@ -53,3 +53,7 @@ All right! Here we go!
 No problem. Maybe next time!
 Phew! What a battle!\nYou’re really good!
 That was a great battle!\rI’ll need to train some more\nbefore the next one.
+We have the same number of\nBadges? Then let’s battle!\rI’m almost done here.\nJust give me a moment!
+Oh, you want to battle?\nI’d love to!\rLet me finish this one first!
+You want to battle me, too?\nGet in line!\rWe’ve been at this for ages!
+A battle? Sure, as soon as\nI’ve won this one!\r...It might take a while.

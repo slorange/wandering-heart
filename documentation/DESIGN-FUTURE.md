@@ -192,12 +192,6 @@ Trainers already in battle are busy. Other trainers can stop to talk and offer o
 
 Once [Location Discovery](#location-discovery) is available, trainers could request a location in exchange for a comparable lead or a small reward, or sell a lead for a modest fee. Watching a trainer fight a wild Pokémon could reveal that wild species’ location, as could hearing what the trainer is searching for here. Seeing a trainer’s own Pokémon alone gives no location credit.
 
-## First prototype
-
-Start on one route with one runner travelling between exits, avoiding grass where possible. Let the player stop them for a short conversation and watch them resume their journey. Verify that menus and battles preserve the visit and that leaving and returning generates a new population. Add one activity at a time before expanding to more maps.
-
-Open questions include population size by map, trade limits, stock quantities, Badge restrictions on items and how to handle a runner reaching an exit.
-
 ---
 
 # Future-12. Legendary and Mythical Pokémon
