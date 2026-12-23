@@ -58,8 +58,11 @@ enum { WIDTH = 7, CENTER = 24, MAX_STEPS = 8 };
 enum { AIM, WESTBOUND, WAIT_FRAMES, BLOCKED, COUNT, STEPS, TRAINER_DONE = STEPS + MAX_STEPS };
 
 // Trainers searching the grass have no path. They reuse the runners' state
-// bytes for a direction, the steps left before turning and the patrol length.
+// bytes for a direction, the steps left before turning and the line's length.
+// While stepping over to another line, SEARCH_DIR also holds SEARCH_SHIFTING
+// and the direction to run in once there, in bits 2 and 3.
 enum { SEARCH_DIR = AIM, SEARCH_LEFT = WESTBOUND, SEARCH_LENGTH = BLOCKED, TILE_GRASS = 2 };
+enum { SEARCH_SHIFTING = 0x10, SHORTEST_LINE = 3 };
 
 // Whether the map has grass Pokemon, in the roster's GRASS.
 enum { GRASS_UNKNOWN, GRASS_YES, GRASS_NO };
@@ -105,8 +108,9 @@ _Static_assert(SEARCHERS + DUELISTS <= LIVING_TRAINERS_MAX, "too many living tra
 typedef struct { u16 x, z, facing; } Post;
 
 // Start inside a grass patch, with grass behind for the Pokemon. The facing
-// sets the axis they run along. They stop now and then to battle a wild
-// Pokemon, so leave at least three grass tiles in a row.
+// sets the first line they run along. They switch lines from there and can end
+// up anywhere in the patch. They stop now and then to battle a wild Pokemon, so
+// leave at least three grass tiles in a row.
 static const Post sSearchers[SEARCHERS] = {
     {656, 404, EAST}, {645, 400, SOUTH}, {597, 398, WEST}, {633, 396, EAST},
 };
@@ -295,7 +299,7 @@ static void RollTrainer(void *manager, int id)
     trainer->z = post->z;
     trainer->behind = post->facing ^ 1;
     trainer->state[SEARCH_DIR] = post->facing;
-    trainer->state[SEARCH_LENGTH] = trainer->state[SEARCH_LEFT] = 3 + ((roll >> 4) & 3);
+    trainer->state[SEARCH_LENGTH] = trainer->state[SEARCH_LEFT] = SHORTEST_LINE + ((roll >> 4) & 3);
     trainer->phase = 8 + (roll >> 11);
 }
 
@@ -400,15 +404,85 @@ static void Follow(LocalMapObject *obj, LocalMapObject *mon)
     }
 }
 
-// Run back and forth over a short stretch of grass. Turn at the end of the
-// stretch, the edge of the grass or an obstacle, without stopping first.
+// Count the clear grass tiles in a row from the tile after X, Z, up to MAX.
+static int ClearGrass(LocalMapObject *obj, const LocalMapObject *mon, int x, int z, int dir, int max)
+{
+    int count = 0;
+    while (count < max) {
+        x += sDX[dir];
+        z += sDZ[dir];
+        if (GetMetatileBehaviorAt(Runner_GetFieldSystem(obj), x, z) != TILE_GRASS)
+            break;
+        u32 collision = Runner_CheckTile(obj, x, obj->hCurr, z, dir);
+        if (collision && !CanSwap(mon, collision, x, z))
+            break;
+        count++;
+    }
+    return count;
+}
+
+// Step over one or two tiles, then run in direction NEXT.
+static BOOL StepOver(LocalMapObject *obj, const LocalMapObject *mon, int next, int roll)
+{
+    u8 *state = obj->unkD8;
+    for (int i = 0; i < 4; i++) {
+        int option = i ^ (roll & 3);
+        int side = sRight[next] ^ (option & 1), width = 1 + (option >> 1);
+        if (ClearGrass(obj, mon, obj->xCurr, obj->yCurr, side, width) == width
+            && ClearGrass(obj, mon, obj->xCurr + width * sDX[side], obj->yCurr + width * sDZ[side],
+                next, SHORTEST_LINE) == SHORTEST_LINE) {
+            state[SEARCH_DIR] = side | next << 2 | SEARCH_SHIFTING;
+            state[SEARCH_LEFT] = width;
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+// Run a line across the current one.
+static BOOL TurnAcross(LocalMapObject *obj, const LocalMapObject *mon, int dir, int roll)
+{
+    for (int i = 0; i < 2; i++) {
+        int side = sRight[dir] ^ i ^ (roll & 1);
+        if (ClearGrass(obj, mon, obj->xCurr, obj->yCurr, side, SHORTEST_LINE) == SHORTEST_LINE) {
+            obj->unkD8[SEARCH_DIR] = side;
+            obj->unkD8[SEARCH_LEFT] = obj->unkD8[SEARCH_LENGTH];
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+// Choose what to do at the end of a line. Mostly run back along it. Sometimes
+// switch to a line next to it (20%) or across it (10%). If someone is IN_WAY,
+// go around them or switch, and only run back if no other line is free.
+static void ChooseLine(LocalMapObject *obj, const LocalMapObject *mon, int dir, BOOL inWay)
+{
+    u8 *state = obj->unkD8;
+    int choice = (gf_rand() * 10) >> 16;
+    u16 roll = gf_rand();
+    int length = state[SEARCH_LENGTH];
+    state[SEARCH_LENGTH] = SHORTEST_LINE + ((roll >> 4) & 3);
+    if (inWay && StepOver(obj, mon, dir, roll))
+        return;
+    if ((inWay || choice == 7 || choice == 8) && StepOver(obj, mon, dir ^ 1, roll))
+        return;
+    if ((inWay || choice == 9) && TurnAcross(obj, mon, dir, roll))
+        return;
+    state[SEARCH_DIR] = dir ^ 1;
+    state[SEARCH_LEFT] = state[SEARCH_LENGTH] = length;
+}
+
+// Run back and forth over a short stretch of grass. A line ends after its
+// length, at the edge of the grass or at an obstacle. Never stop between lines.
 static void SearchGrass(LocalMapObject *obj)
 {
     u8 *state = obj->unkD8;
     LocalMapObject *mon = Partner(obj);
-    for (int tries = 0; tries < 2; tries++) {
+    for (int tries = 0; tries < 4; tries++) {
         int dir = state[SEARCH_DIR] & 3;
         int x = obj->xCurr + sDX[dir], z = obj->yCurr + sDZ[dir];
+        BOOL inWay = FALSE;
         if (state[SEARCH_LEFT] && GetMetatileBehaviorAt(Runner_GetFieldSystem(obj), x, z) == TILE_GRASS) {
             u32 collision = Runner_CheckStep(obj, dir);
             if (!collision || CanSwap(mon, collision, x, z)) {
@@ -420,11 +494,17 @@ static void SearchGrass(LocalMapObject *obj)
                 RunStep(obj, dir, FALSE);
                 return;
             }
+            inWay = collision == 4;
         }
-        state[SEARCH_DIR] = dir ^ 1;
-        state[SEARCH_LEFT] = state[SEARCH_LENGTH];
+        if (state[SEARCH_DIR] & SEARCH_SHIFTING) {
+            // Start the new line, even if the way over got blocked.
+            state[SEARCH_DIR] = (state[SEARCH_DIR] >> 2) & 3;
+            state[SEARCH_LEFT] = state[SEARCH_LENGTH];
+        } else {
+            ChooseLine(obj, mon, dir, inWay);
+        }
     }
-    // Boxed in on both sides.
+    // Boxed in on every side.
     state[WAIT_FRAMES] = 4 + obj->id - FIRST_ID;
 }
 
