@@ -97,9 +97,16 @@ enum {
     SCRIPT_END = SCRIPT_HEADBUTT_BATTLE + LINES,
 };
 
-// Saved with every character, in param[1]. Raise it after changing the IDs or
-// scripts. A continued game then replaces characters from an older version.
-enum { LAYOUT = 2 };
+// Saved with every character, in the lowest bits of param[1]. Raise it after
+// changing the IDs or scripts. A continued game then replaces characters from an
+// older version. For trainers, the rest of param[1] holds their Badge count,
+// whether the player beat them and which team they have. Leave the top bit clear.
+enum { LAYOUT = 3, TAG_LAYOUT = 7, TAG_BADGES = 3, TAG_BEATEN = 1 << 8, TAG_TEAM = 9, TEAMS = 64 };
+enum { MAX_BADGES = 16 };
+
+// The first lines that offer a battle: with no Badges, one Badge, then OFFERS
+// lines for more.
+enum { MSG_OFFER = 45, OFFERS = 4 };
 
 // Nobody is in the map's event list. ManageTrainers creates everyone near the
 // player. Runners are only passing through. The regulars, who are searchers,
@@ -143,36 +150,37 @@ static const s8 sRecoil[] = {0, 0, -1, -3, -3, -2, -1, -1, 0};
 // Towards the tree, after a short run-up.
 static const s8 sHeadbutt[] = {-1, -2, -3, -4, -4, 2, 8, 7, 4, 2, 1, 0};
 
-// Overworld sprites a runner can roll. Keep to the standard 6,760-byte person
-// format in a/0/8/1. Must hold more entries than TRAINERS.
-static const u16 sTrainerSprites[] = {
-    146, // Schoolboy
-    220, // Sage
-    227, // Firebreather
-    317, // Youngster
-    318, // Bug Catcher
-    319, // Girl, brown hair
-    320, // Girl, blonde pigtails
-    321, // Girl, short hair
-    322, // Man, brown hair
-    323, // Man, blond hair
-    324, // Man, spiky hair
-    325, // Woman, ponytail
-    326, // Woman, long hair
-    327, // Woman, hair in a bun
-    328, // Middle-aged man
-    332, // Big man
-    333, // Hiker
-    338, // Scientist
-    341, // Gentleman
-    344, // Black Belt
-    345, // Camper
-    346, // Picnicker
-    347, // Fisherman
-    348, // Sailor
-    351, // Psychic
-    377, // Maniac
-    378, // Juggler
+// Everyone who can appear, with the trainer entry for battles against them. Keep
+// to the standard 6,760-byte person format in a/0/8/1. Must hold more entries
+// than TRAINERS.
+static const struct { u16 sprite, trainer; } sPeople[] = {
+    {146, 504}, // Schoolboy
+    {220, 87}, // Sage
+    {227, 40}, // Firebreather
+    {317, 511}, // Youngster
+    {318, 514}, // Bug Catcher
+    {319, 442}, // Girl, brown hair
+    {320, 443}, // Girl, blonde pigtails
+    {321, 529}, // Girl, short hair
+    {322, 473}, // Man, brown hair
+    {323, 105}, // Man, blond hair
+    {324, 106}, // Man, spiky hair
+    {325, 180}, // Woman, ponytail
+    {326, 207}, // Woman, long hair
+    {327, 107}, // Woman, hair in a bun
+    {328, 208}, // Middle-aged man
+    {332, 168}, // Big man
+    {333, 524}, // Hiker
+    {338, 474}, // Scientist
+    {341, 338}, // Gentleman
+    {344, 169}, // Black Belt
+    {345, 138}, // Camper
+    {346, 519}, // Picnicker
+    {347, 516}, // Fisherman
+    {348, 170}, // Sailor
+    {351, 171}, // Psychic
+    {377, 475}, // Maniac
+    {378, 476}, // Juggler
 };
 
 static BOOL IsTrainer(const LocalMapObject *obj)
@@ -250,20 +258,39 @@ static LivingTrainer *Record(int id)
     return &gLivingTrainers.trainers[id - FIRST_REGULAR];
 }
 
+static int Random(int count)
+{
+    return (gf_rand() * count) >> 16;
+}
+
+static int PlayerBadges(void)
+{
+    return PlayerProfile_CountBadges(Sav2_PlayerData_GetProfileAddr(SaveBlock2_get()));
+}
+
+// Roll 0 to 16 Badges. The player's own count is twice as likely as the others.
+static int RollTag(void)
+{
+    int badges = Random(MAX_BADGES + 2);
+    if (badges > MAX_BADGES)
+        badges = PlayerBadges();
+    return LAYOUT | badges << TAG_BADGES | Random(TEAMS) << TAG_TEAM;
+}
+
 // Pick a trainer sprite that nobody else on the route has.
 static u16 RollSprite(void *manager)
 {
-    unsigned sprite = (gf_rand() * NELEMS(sTrainerSprites)) >> 16;
+    unsigned person = Random(NELEMS(sPeople));
     for (int id = FIRST_ID; id < FIRST_ID + TRAINERS; id++) {
         LocalMapObject *runner = id < FIRST_REGULAR ? GetMapObjectByID(manager, id) : NULL;
         int taken = id >= FIRST_REGULAR ? Record(id)->gfxId : runner ? runner->gfxId : 0;
-        if (taken == sTrainerSprites[sprite]) {
+        if (taken == sPeople[person].sprite) {
             // Check everyone again for the next sprite.
-            sprite = (sprite + 1) % NELEMS(sTrainerSprites);
+            person = (person + 1) % NELEMS(sPeople);
             id = FIRST_ID - 1;
         }
     }
-    return sTrainerSprites[sprite];
+    return sPeople[person].sprite;
 }
 
 // Base forms already have entries in the field's expanded graphics table.
@@ -311,11 +338,6 @@ static BOOL RollWild(FieldSystem *fsys, ObjectEvent *event, BOOL headbutt)
     return TRUE;
 }
 
-static int Random(int count)
-{
-    return (gf_rand() * count) >> 16;
-}
-
 // Whether anyone is less than this far from a tile, on both axes.
 static BOOL IsAnyoneNear(int x, int z, int distance)
 {
@@ -360,6 +382,7 @@ static LivingTrainer *RollTrainer(void *manager, int id, int script, int x, int 
     }
     trainer->gfxId = RollSprite(manager);
     trainer->pokemon = RollCompanion();
+    trainer->tag = RollTag();
     trainer->x = x;
     trainer->z = z;
     trainer->behind = behind;
@@ -966,6 +989,7 @@ static BOOL SpawnRunner(void *manager, LocalMapObject *player, int id)
     while (behind.x + sDX[facing] != start.x || behind.z + sDZ[facing] != start.z)
         facing++;
     ObjectEvent event = MakeEvent(id, RollSprite(manager), SCRIPT_RUNNER + id - FIRST_ID, start.x, start.z, facing);
+    event.param[1] = RollTag();
     LocalMapObject *runner = MapObject_CreateFromEvent(manager, &event, MAP_R29);
     if (!runner)
         return FALSE;
@@ -1000,6 +1024,7 @@ static void Remember(LocalMapObject *obj)
     LivingTrainer *trainer = Record(obj->id);
     trainer->gfxId = obj->gfxId;
     trainer->script = obj->scriptId;
+    trainer->tag = obj->param[1];
     trainer->x = obj->xCurr;
     trainer->z = obj->yCurr;
     memcpy(trainer->state, obj->unkD8, sizeof(trainer->state));
@@ -1072,6 +1097,7 @@ static BOOL ShowIfNear(void *manager, LocalMapObject *player, int id, BOOL arriv
         int facing = battle || headbutt ? dir : dir ^ 1;
         ObjectEvent event = MakeEvent(i, trainer->gfxId, trainer->script,
             trainer->x, trainer->z, facing);
+        event.param[1] = trainer->tag;
         LocalMapObject *obj = MapObject_CreateFromEvent(manager, &event, MAP_R29);
         if (!obj)
             return FALSE;
@@ -1125,11 +1151,107 @@ static void RemoveOldLayout(void *manager)
     for (int i = 0; i < max; i++) {
         LocalMapObject *obj = &objects[i];
         if ((obj->flags & MAPOBJECTFLAG_ACTIVE) && obj->unkC == MAP_R29 && obj->movement == 1
-            && obj->id >= FIRST_ID && obj->id < FIRST_WILD + REGULARS && obj->param[1] != LAYOUT) {
+            && obj->id >= FIRST_ID && obj->id < FIRST_WILD + REGULARS && (obj->param[1] & TAG_LAYOUT) != LAYOUT) {
             Remove(obj);
             gLivingTrainers.cooldown = 3;
         }
     }
+}
+
+// Whether the player can battle this trainer now. Those who are already in a
+// battle are busy.
+static BOOL WantsBattle(const LocalMapObject *obj)
+{
+    return IsTrainer(obj) && !IsDuelist(obj->scriptId) && !IsInWildBattle(obj->scriptId)
+        && !(obj->param[1] & TAG_BEATEN) && ((obj->param[1] >> TAG_BADGES) & 31) == PlayerBadges();
+}
+
+// The exclamation mark that appears when a trainer spots the player. The game
+// removes it after a moment. This one stays for as long as they want a battle.
+typedef struct {
+    int step, frames, id, mapId, unk10[11];
+    LocalMapObject *obj;
+    int sprite;
+} ExclamationMark;
+_Static_assert(sizeof(ExclamationMark) == 0x44, "must match the native effect");
+
+BOOL LONG_CALL ExclamationMark_Init(void *effect, ExclamationMark *mark);
+void LONG_CALL ExclamationMark_Delete(void *effect, ExclamationMark *mark);
+void LONG_CALL ExclamationMark_Update(void *effect, ExclamationMark *mark);
+void LONG_CALL ExclamationMark_Draw(void *effect, ExclamationMark *mark);
+struct FieldEffects *LONG_CALL MapObject_GetFieldEffects(LocalMapObject *obj);
+void *LONG_CALL FieldEffects_GetGraphics(struct FieldEffects *effects, int type);
+void *LONG_CALL FieldEffect_Create(struct FieldEffects *effects, const void *type, const int *position,
+    int sound, const void *params, int priority);
+void LONG_CALL FieldEffect_Delete(void *effect);
+int LONG_CALL MapObject_GetPriority(LocalMapObject *obj);
+BOOL LONG_CALL MapObject_Matches(LocalMapObject *obj, int id, int mapId);
+BOOL FieldEffects_HasRoom(const struct FieldEffects *effects);
+
+static void Mark_Update(void *effect, ExclamationMark *mark)
+{
+    // The native update must not run once the character is gone.
+    if (MapObject_Matches(mark->obj, mark->id, mark->mapId) && WantsBattle(mark->obj)) {
+        ExclamationMark_Update(effect, mark);
+        return;
+    }
+    gLivingTrainers.marks &= ~(1 << (mark->id - FIRST_ID));
+    FieldEffect_Delete(effect);
+}
+
+static void AddMark(LocalMapObject *obj)
+{
+    static const struct {
+        u32 size;
+        BOOL (*init)(void *effect, ExclamationMark *mark);
+        void (*delete)(void *effect, ExclamationMark *mark);
+        void (*update)(void *effect, ExclamationMark *mark);
+        void (*draw)(void *effect, ExclamationMark *mark);
+    } sType = {sizeof(ExclamationMark), ExclamationMark_Init, ExclamationMark_Delete, Mark_Update, ExclamationMark_Draw};
+    // It moves to the trainer on its first update.
+    static const int sPosition[3] = {0};
+    enum { EXCLAMATION_GRAPHICS = 9 };
+
+    struct FieldEffects *effects = MapObject_GetFieldEffects(obj);
+    int bit = 1 << (obj->id - FIRST_ID);
+    if ((gLivingTrainers.marks & bit) || !WantsBattle(obj) || !FieldEffects_HasRoom(effects))
+        return;
+    struct { int doubleMark; void *effects, *graphics; LocalMapObject *obj; } params
+        = {0, effects, FieldEffects_GetGraphics(effects, EXCLAMATION_GRAPHICS), obj};
+    if (FieldEffect_Create(effects, &sType, sPosition, FALSE, &params, MapObject_GetPriority(obj) + 1))
+        gLivingTrainers.marks |= bit;
+}
+
+// Script command living_trainer, for the trainer being talked to:
+// TALK sets the result to 1 if they offer a battle or 2 if they lost one, and
+// the trainer entry, the Badge count and the offer in 0x8004 to 0x8006.
+// BATTLE picks their team and BEATEN records the player's win.
+BOOL LivingTrainers_ScriptCommand(SCRIPTCONTEXT *ctx)
+{
+    enum { TALK, BATTLE, BEATEN };
+    int action = ScriptReadByte(ctx);
+    LocalMapObject *obj = GetMapObjectByID(ctx->fsys->mapObjectMan, VarGet(ctx->fsys, 0x800D));
+    if (action == TALK)
+        SetScriptVar(0x800C, 0);
+    if (!obj || !IsTrainer(obj))
+        return FALSE;
+    int team = (obj->param[1] >> TAG_TEAM) & (TEAMS - 1);
+    if (action == BATTLE) {
+        gLivingTrainers.team = team + 1;
+    } else if (action == BEATEN) {
+        obj->param[1] |= TAG_BEATEN;
+    } else if (obj->param[1] & TAG_BEATEN) {
+        SetScriptVar(0x800C, 2);
+    } else if (WantsBattle(obj)) {
+        int badges = PlayerBadges(), person = 0;
+        while (person < (int)NELEMS(sPeople) - 1 && sPeople[person].sprite != obj->gfxId)
+            person++;
+        SetScriptVar(0x8004, sPeople[person].trainer);
+        SetScriptVar(0x8005, badges);
+        SetScriptVar(0x8006, MSG_OFFER + (badges < 2 ? badges : 2 + team % OFFERS));
+        SetScriptVar(0x800C, 1);
+    }
+    return FALSE;
 }
 
 // Decide who has map objects, and keep the records of everyone but the runners
@@ -1173,6 +1295,9 @@ static void ManageTrainers(FieldSystem *fsys, BOOL arriving)
                 runners++;
             else
                 Remember(obj);
+            // New effects need the field to be running.
+            if (!arriving)
+                AddMark(obj);
         }
     }
     if (fresh)
@@ -1222,6 +1347,9 @@ void LivingTrainers_FieldFrame(void *avatar)
 void LivingTrainers_FieldLoad(FieldSystem *fsys)
 {
     Field_InitFollower(fsys);
+    // The marks went away with the old field, and any battle is over.
+    gLivingTrainers.marks = 0;
+    gLivingTrainers.team = 0;
     ManageTrainers(fsys, TRUE);
 }
 

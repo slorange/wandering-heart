@@ -1734,10 +1734,10 @@ const TrainerData sTrainerData[] = {
     },
 
     [40] = {
-        .name = "Mickey",
+        .name = "Ash",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_NOTHING,
-            .trainerClass = TRAINERCLASS_SUPER_NERD,
+            .trainerClass = TRAINERCLASS_FIREBREATHER,
             .items = { ITEM_NONE, ITEM_NONE, ITEM_NONE, ITEM_NONE },
             .aiFlags = F_PRIORITIZE_SUPER_EFFECTIVE | F_EXPERT_ATTACKS,
             .battleType = SINGLE_BATTLE,
@@ -1749,6 +1749,12 @@ const TrainerData sTrainerData[] = {
                 .level = 20,
                 .species = SPECIES_GRIMER,
                 .ballSeal = 0,
+            },
+        },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "My flame went out!\\n",
             },
         },
     },
@@ -3664,7 +3670,7 @@ const TrainerData sTrainerData[] = {
     },
 
     [87] = {
-        .name = "Mickey",
+        .name = "Ren",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_NOTHING,
             .trainerClass = TRAINERCLASS_SAGE,
@@ -3679,6 +3685,12 @@ const TrainerData sTrainerData[] = {
                 .level = 22,
                 .species = SPECIES_HAUNTER,
                 .ballSeal = 0,
+            },
+        },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "Ah... There is still much\\nto learn.\\n",
             },
         },
     },
@@ -4426,10 +4438,10 @@ const TrainerData sTrainerData[] = {
     },
 
     [105] = {
-        .name = "Mickey",
+        .name = "Jett",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_NOTHING,
-            .trainerClass = TRAINERCLASS_ACE_TRAINER_M,
+            .trainerClass = TRAINERCLASS_GUITARIST,
             .items = { ITEM_NONE, ITEM_NONE, ITEM_NONE, ITEM_NONE },
             .aiFlags = F_PRIORITIZE_SUPER_EFFECTIVE | F_EVALUATE_ATTACKS | F_EXPERT_ATTACKS,
             .battleType = SINGLE_BATTLE,
@@ -4455,12 +4467,18 @@ const TrainerData sTrainerData[] = {
                 .level = 10,
                 .species = SPECIES_SQUIRTLE,
                 .ballSeal = 0,
+            },
+        },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "That solo fell flat!\\n",
             },
         },
     },
 
     [106] = {
-        .name = "Mickey",
+        .name = "Cole",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_NOTHING,
             .trainerClass = TRAINERCLASS_ACE_TRAINER_M,
@@ -4489,15 +4507,21 @@ const TrainerData sTrainerData[] = {
                 .level = 10,
                 .species = SPECIES_SQUIRTLE,
                 .ballSeal = 0,
+            },
+        },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "You’re the real deal!\\n",
             },
         },
     },
 
     [107] = {
-        .name = "Mickey",
+        .name = "Mei",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_NOTHING,
-            .trainerClass = TRAINERCLASS_ACE_TRAINER_M,
+            .trainerClass = TRAINERCLASS_ACE_TRAINER_F,
             .items = { ITEM_NONE, ITEM_NONE, ITEM_NONE, ITEM_NONE },
             .aiFlags = F_PRIORITIZE_SUPER_EFFECTIVE | F_EVALUATE_ATTACKS | F_EXPERT_ATTACKS,
             .battleType = SINGLE_BATTLE,
@@ -4523,6 +4547,12 @@ const TrainerData sTrainerData[] = {
                 .level = 10,
                 .species = SPECIES_SQUIRTLE,
                 .ballSeal = 0,
+            },
+        },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "I left an opening...\\nand you took it!\\n",
             },
         },
     },
@@ -5847,7 +5877,7 @@ const TrainerData sTrainerData[] = {
     },
 
     [138] = {
-        .name = "Mickey",
+        .name = "Finn",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_NOTHING,
             .trainerClass = TRAINERCLASS_CAMPER,
@@ -5862,6 +5892,12 @@ const TrainerData sTrainerData[] = {
                 .level = 15,
                 .species = SPECIES_NIDORINO,
                 .ballSeal = 0,
+            },
+        },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "Time to pack up my tent...\\n",
             },
         },
     },
@@ -6913,10 +6949,10 @@ const TrainerData sTrainerData[] = {
     },
 
     [168] = {
-        .name = "Mickey",
+        .name = "Bruce",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_NOTHING,
-            .trainerClass = TRAINERCLASS_SWIMMER_M,
+            .trainerClass = TRAINERCLASS_POKEFAN_M,
             .items = { ITEM_NONE, ITEM_NONE, ITEM_NONE, ITEM_NONE },
             .aiFlags = F_PRIORITIZE_SUPER_EFFECTIVE,
             .battleType = SINGLE_BATTLE,
@@ -6944,13 +6980,19 @@ const TrainerData sTrainerData[] = {
                 .ballSeal = 0,
             },
         },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "Oof! That one hurt!\\n",
+            },
+        },
     },
 
     [169] = {
-        .name = "Mickey",
+        .name = "Goro",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_NOTHING,
-            .trainerClass = TRAINERCLASS_SWIMMER_M,
+            .trainerClass = TRAINERCLASS_BLACK_BELT,
             .items = { ITEM_NONE, ITEM_NONE, ITEM_NONE, ITEM_NONE },
             .aiFlags = F_PRIORITIZE_SUPER_EFFECTIVE,
             .battleType = SINGLE_BATTLE,
@@ -6971,13 +7013,19 @@ const TrainerData sTrainerData[] = {
                 .ballSeal = 0,
             },
         },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "My training was not enough!\\n",
+            },
+        },
     },
 
     [170] = {
-        .name = "Mickey",
+        .name = "Boris",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_NOTHING,
-            .trainerClass = TRAINERCLASS_SWIMMER_M,
+            .trainerClass = TRAINERCLASS_SAILOR,
             .items = { ITEM_NONE, ITEM_NONE, ITEM_NONE, ITEM_NONE },
             .aiFlags = F_PRIORITIZE_SUPER_EFFECTIVE,
             .battleType = SINGLE_BATTLE,
@@ -7005,13 +7053,19 @@ const TrainerData sTrainerData[] = {
                 .ballSeal = 0,
             },
         },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "You sank me!\\n",
+            },
+        },
     },
 
     [171] = {
-        .name = "Mickey",
+        .name = "Silas",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_NOTHING,
-            .trainerClass = TRAINERCLASS_SWIMMER_M,
+            .trainerClass = TRAINERCLASS_PSYCHIC_M,
             .items = { ITEM_NONE, ITEM_NONE, ITEM_NONE, ITEM_NONE },
             .aiFlags = F_PRIORITIZE_SUPER_EFFECTIVE,
             .battleType = SINGLE_BATTLE,
@@ -7037,6 +7091,12 @@ const TrainerData sTrainerData[] = {
                 .level = 20,
                 .species = SPECIES_SEADRA,
                 .ballSeal = 0,
+            },
+        },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "I did not foresee this!\\n",
             },
         },
     },
@@ -7323,10 +7383,10 @@ const TrainerData sTrainerData[] = {
     },
 
     [180] = {
-        .name = "Mickey",
+        .name = "Paula",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_NOTHING,
-            .trainerClass = TRAINERCLASS_BEAUTY,
+            .trainerClass = TRAINERCLASS_TEACHER,
             .items = { ITEM_NONE, ITEM_NONE, ITEM_NONE, ITEM_NONE },
             .aiFlags = F_PRIORITIZE_SUPER_EFFECTIVE,
             .battleType = SINGLE_BATTLE,
@@ -7338,6 +7398,12 @@ const TrainerData sTrainerData[] = {
                 .level = 15,
                 .species = SPECIES_SENTRET,
                 .ballSeal = 0,
+            },
+        },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "You get full marks!\\n",
             },
         },
     },
@@ -8434,7 +8500,7 @@ const TrainerData sTrainerData[] = {
     },
 
     [207] = {
-        .name = "Mickey",
+        .name = "Elise",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_NOTHING,
             .trainerClass = TRAINERCLASS_BEAUTY,
@@ -8451,13 +8517,19 @@ const TrainerData sTrainerData[] = {
                 .ballSeal = 0,
             },
         },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "Well, that wasn’t pretty!\\n",
+            },
+        },
     },
 
     [208] = {
-        .name = "Mickey",
+        .name = "Walter",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_NOTHING,
-            .trainerClass = TRAINERCLASS_BEAUTY,
+            .trainerClass = TRAINERCLASS_POKEFAN_M,
             .items = { ITEM_NONE, ITEM_NONE, ITEM_NONE, ITEM_NONE },
             .aiFlags = F_PRIORITIZE_SUPER_EFFECTIVE,
             .battleType = SINGLE_BATTLE,
@@ -8469,6 +8541,12 @@ const TrainerData sTrainerData[] = {
                 .level = 16,
                 .species = SPECIES_FURRET,
                 .ballSeal = 0,
+            },
+        },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "I’m not as quick as I\\nused to be!\\n",
             },
         },
     },
@@ -14461,7 +14539,7 @@ const TrainerData sTrainerData[] = {
     },
 
     [338] = {
-        .name = "Mickey",
+        .name = "Rupert",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_NOTHING,
             .trainerClass = TRAINERCLASS_GENTLEMAN,
@@ -14476,6 +14554,12 @@ const TrainerData sTrainerData[] = {
                 .level = 20,
                 .species = SPECIES_PONYTA,
                 .ballSeal = 0,
+            },
+        },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "Splendid! Simply splendid!\\n",
             },
         },
     },
@@ -18571,7 +18655,7 @@ const TrainerData sTrainerData[] = {
     },
 
     [442] = {
-        .name = "Mickey",
+        .name = "Nina",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_NOTHING,
             .trainerClass = TRAINERCLASS_LASS,
@@ -18588,10 +18672,16 @@ const TrainerData sTrainerData[] = {
                 .ballSeal = 0,
             },
         },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "Aww! We were doing so well!\\n",
+            },
+        },
     },
 
     [443] = {
-        .name = "Mickey",
+        .name = "Daisy",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_NOTHING,
             .trainerClass = TRAINERCLASS_LASS,
@@ -18606,6 +18696,12 @@ const TrainerData sTrainerData[] = {
                 .level = 21,
                 .species = SPECIES_MARILL,
                 .ballSeal = 0,
+            },
+        },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "Oh, no! My poor Pokémon!\\n",
             },
         },
     },
@@ -19711,7 +19807,7 @@ const TrainerData sTrainerData[] = {
     },
 
     [473] = {
-        .name = "Mickey",
+        .name = "Oscar",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_NOTHING,
             .trainerClass = TRAINERCLASS_SUPER_NERD,
@@ -19735,13 +19831,19 @@ const TrainerData sTrainerData[] = {
                 .ballSeal = 0,
             },
         },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "That wasn’t in my\\ncalculations!\\n",
+            },
+        },
     },
 
     [474] = {
-        .name = "Mickey",
+        .name = "Edwin",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_NOTHING,
-            .trainerClass = TRAINERCLASS_SUPER_NERD,
+            .trainerClass = TRAINERCLASS_SCIENTIST_GS,
             .items = { ITEM_NONE, ITEM_NONE, ITEM_NONE, ITEM_NONE },
             .aiFlags = F_PRIORITIZE_SUPER_EFFECTIVE | F_EXPERT_ATTACKS,
             .battleType = SINGLE_BATTLE,
@@ -19755,13 +19857,19 @@ const TrainerData sTrainerData[] = {
                 .ballSeal = 0,
             },
         },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "My hypothesis was wrong!\\n",
+            },
+        },
     },
 
     [475] = {
-        .name = "Mickey",
+        .name = "Norris",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_NOTHING,
-            .trainerClass = TRAINERCLASS_SUPER_NERD,
+            .trainerClass = TRAINERCLASS_POKE_MANIAC,
             .items = { ITEM_NONE, ITEM_NONE, ITEM_NONE, ITEM_NONE },
             .aiFlags = F_PRIORITIZE_SUPER_EFFECTIVE | F_EXPERT_ATTACKS,
             .battleType = SINGLE_BATTLE,
@@ -19787,15 +19895,21 @@ const TrainerData sTrainerData[] = {
                 .level = 20,
                 .species = SPECIES_MAGNEMITE,
                 .ballSeal = 0,
+            },
+        },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "My precious Pokémon!\\n",
             },
         },
     },
 
     [476] = {
-        .name = "Mickey",
+        .name = "Benny",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_NOTHING,
-            .trainerClass = TRAINERCLASS_SUPER_NERD,
+            .trainerClass = TRAINERCLASS_JUGGLER,
             .items = { ITEM_NONE, ITEM_NONE, ITEM_NONE, ITEM_NONE },
             .aiFlags = F_PRIORITIZE_SUPER_EFFECTIVE | F_EXPERT_ATTACKS,
             .battleType = SINGLE_BATTLE,
@@ -19821,6 +19935,12 @@ const TrainerData sTrainerData[] = {
                 .level = 27,
                 .species = SPECIES_MAGNEMITE,
                 .ballSeal = 0,
+            },
+        },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "I dropped the ball!\\n",
             },
         },
     },
@@ -21143,7 +21263,7 @@ const TrainerData sTrainerData[] = {
     },
 
     [504] = {
-        .name = "Mickey",
+        .name = "Toby",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_MOVES,
             .trainerClass = TRAINERCLASS_SCHOOL_KID_M,
@@ -21175,6 +21295,12 @@ const TrainerData sTrainerData[] = {
                 .species = SPECIES_VILEPLUME,
                 .moves = { MOVE_SOLAR_BEAM, MOVE_SLEEP_POWDER, MOVE_ACID, MOVE_MOONLIGHT },
                 .ballSeal = 0,
+            },
+        },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "I studied for this and\\neverything!\\n",
             },
         },
     },
@@ -21398,7 +21524,7 @@ const TrainerData sTrainerData[] = {
     },
 
     [511] = {
-        .name = "Mickey",
+        .name = "Milo",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_MOVES,
             .trainerClass = TRAINERCLASS_YOUNGSTER,
@@ -21414,6 +21540,12 @@ const TrainerData sTrainerData[] = {
                 .species = SPECIES_RATICATE,
                 .moves = { MOVE_HYPER_BEAM, MOVE_QUICK_ATTACK, MOVE_HYPER_FANG, MOVE_PURSUIT },
                 .ballSeal = 0,
+            },
+        },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "No fair! I almost had you!\\n",
             },
         },
     },
@@ -21505,7 +21637,7 @@ const TrainerData sTrainerData[] = {
     },
 
     [514] = {
-        .name = "Mickey",
+        .name = "Pete",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_MOVES,
             .trainerClass = TRAINERCLASS_BUG_CATCHER,
@@ -21521,6 +21653,12 @@ const TrainerData sTrainerData[] = {
                 .species = SPECIES_VENOMOTH,
                 .moves = { MOVE_GUST, MOVE_SUPERSONIC, MOVE_PSYCHIC, MOVE_TOXIC },
                 .ballSeal = 0,
+            },
+        },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "You squashed me!\\n",
             },
         },
     },
@@ -21559,7 +21697,7 @@ const TrainerData sTrainerData[] = {
     },
 
     [516] = {
-        .name = "Mickey",
+        .name = "Murray",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_MOVES,
             .trainerClass = TRAINERCLASS_FISHERMAN,
@@ -21583,6 +21721,12 @@ const TrainerData sTrainerData[] = {
                 .species = SPECIES_SEAKING,
                 .moves = { MOVE_ENDURE, MOVE_FLAIL, MOVE_FURY_ATTACK, MOVE_WATERFALL },
                 .ballSeal = 0,
+            },
+        },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "You’re the one that\\ngot away!\\n",
             },
         },
     },
@@ -21671,7 +21815,7 @@ const TrainerData sTrainerData[] = {
     },
 
     [519] = {
-        .name = "Mickey",
+        .name = "Holly",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_MOVES,
             .trainerClass = TRAINERCLASS_PICNICKER,
@@ -21703,6 +21847,12 @@ const TrainerData sTrainerData[] = {
                 .species = SPECIES_NIDOQUEEN,
                 .moves = { MOVE_EARTHQUAKE, MOVE_DOUBLE_KICK, MOVE_TAIL_WHIP, MOVE_BODY_SLAM },
                 .ballSeal = 0,
+            },
+        },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "There goes my picnic!\\n",
             },
         },
     },
@@ -21852,7 +22002,7 @@ const TrainerData sTrainerData[] = {
     },
 
     [524] = {
-        .name = "Mickey",
+        .name = "Clint",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_MOVES,
             .trainerClass = TRAINERCLASS_HIKER,
@@ -21884,6 +22034,12 @@ const TrainerData sTrainerData[] = {
                 .species = SPECIES_MACHOKE,
                 .moves = { MOVE_KARATE_CHOP, MOVE_VITAL_THROW, MOVE_HEADBUTT, MOVE_DIG },
                 .ballSeal = 0,
+            },
+        },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "You knocked me right off\\nthe mountain!\\n",
             },
         },
     },
@@ -22067,7 +22223,7 @@ const TrainerData sTrainerData[] = {
     },
 
     [529] = {
-        .name = "Mickey",
+        .name = "Robin",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_MOVES,
             .trainerClass = TRAINERCLASS_LASS,
@@ -22091,6 +22247,12 @@ const TrainerData sTrainerData[] = {
                 .species = SPECIES_GOLDUCK,
                 .moves = { MOVE_DISABLE, MOVE_SURF, MOVE_PSYCHIC, MOVE_SCREECH },
                 .ballSeal = 0,
+            },
+        },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "Hmph! Beginner’s luck!\\n",
             },
         },
     },
@@ -31799,6 +31961,34 @@ const u16 sTrainerTextOrder[] = {
     628,
     629,
     630,
+    // Living trainers, in the order of sPeople in src/field/route29_runner.c
+    504,
+    87,
+    40,
+    511,
+    514,
+    442,
+    443,
+    529,
+    473,
+    105,
+    106,
+    180,
+    207,
+    107,
+    208,
+    168,
+    524,
+    474,
+    338,
+    169,
+    138,
+    519,
+    516,
+    170,
+    171,
+    475,
+    476,
 };
 
 const u32 sTrainerDataCount = sizeof(sTrainerData) / sizeof(sTrainerData[0]);

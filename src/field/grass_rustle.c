@@ -35,13 +35,19 @@ void FieldEffects_InitLarge(FieldEffects *effects, int heapId, int sprites UNUSE
     FieldEffects_Init(effects, heapId, SPRITES, a3, a4, a5, a6, a7, a8);
 }
 
-// Returning FALSE cancels the effect. Skip the rustle while the pools are
-// nearly full, so that other effects always have room.
+// Whether the pools have room for a rustle or a living trainer's mark. Keep some
+// free, so that other effects always have room.
+BOOL FieldEffects_HasRoom(const FieldEffects *effects)
+{
+    const SpritePool *sprites = effects->graphics->sprites;
+    return sprites->used + SPARE <= sprites->max && effects->tasks->used + SPARE <= effects->tasks->max;
+}
+
+// Returning FALSE cancels the effect.
 BOOL GrassRustle_Init(void *effect, void *work)
 {
     FieldEffects *effects = FieldEffect_GetParams(effect)[4];
-    SpritePool *sprites = effects->graphics->sprites;
-    if (sprites->used + SPARE > sprites->max || effects->tasks->used + SPARE > effects->tasks->max)
+    if (!FieldEffects_HasRoom(effects))
         return FALSE;
     return GrassRustle_NativeInit(effect, work);
 }

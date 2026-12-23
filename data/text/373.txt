@@ -43,3 +43,13 @@ Whoa! It dropped right out\nof the tree!
 See? That tree never stood\na chance!
 Go, go, go!\rThis is my favorite part!
 I think we woke it up.\nIt doesn’t look happy!
+You don’t have any Badges yet?\nNeither do I!\rWant to battle?
+You have one Badge? So do I!\rWant to battle?
+You have {STRVAR_1 52, 0, 0} Badges?\nSo do I!\rHow about a battle?
+We both have {STRVAR_1 52, 0, 0} Badges!\rThat makes this a fair fight.\nWant to battle?
+{STRVAR_1 52, 0, 0} Badges, huh? Same here!\rLet’s see who worked harder\nfor them. Want to battle?
+I just counted my Badges.\nI’ve got {STRVAR_1 52, 0, 0}, same as you!\rAre you up for a battle?
+All right! Here we go!
+No problem. Maybe next time!
+Phew! What a battle!\nYou’re really good!
+That was a great battle!\rI’ll need to train some more\nbefore the next one.

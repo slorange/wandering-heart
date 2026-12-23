@@ -23,6 +23,7 @@
 #include "save.h"
 #include "script.h"
 #include "encounter_species_gender.h"
+#include "living_trainers.h"
 #include "player_level_cap.h"
 #include "trainer_data.h"
 
@@ -686,7 +687,9 @@ void MakeTrainerPokemonParty(struct BATTLE_PARAM *bp, int num, int heapID)
             bp->trainer_data[num].poke_count = pokecount | randomorder_flag;
 
             u32 playerId = profile != NULL ? profile->id : 0;
-            gf_srand(playerId ^ ((u32)bp->trainer_id[num] * 0x9E3779B9u) ^ ((u32)badgeCount * 0x85EBCA6Bu));
+            // Living trainers that look alike share a trainer ID, but not a team.
+            gf_srand(playerId ^ ((u32)bp->trainer_id[num] * 0x9E3779B9u) ^ ((u32)badgeCount * 0x85EBCA6Bu)
+                ^ ((u32)gLivingTrainers.team * 0xC2B2AE35u));
         }
 #endif
         trainerLevelCap = GetTrainerLevelCap(badgeCount, bp->trainer_id[num]);

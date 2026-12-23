@@ -4,17 +4,60 @@
 .include "armips/include/soundeffects.s"
 .include "armips/include/vars.s"
 
+// The offers themselves start at MSG_OFFER in src/field/route29_runner.c.
+MSG_ACCEPTED equ 51
+MSG_DECLINED equ 52
+MSG_WON equ 53
+MSG_BEATEN equ 54
+
 // One script for each line of dialogue. The script number is stored with the
 // trainer, so the line belongs to them. Keep the order in step with the SCRIPT_
 // ranges in src/field/route29_runner.c and SCRIPTS in patch_route29_runner.py.
+// Trainers with as many Badges as the player offer a battle instead.
 .macro talk,file,message
 .create file, 0
     play_se SEQ_SE_DP_SELECT
     lockall
     faceplayer
+    living_trainer LIVING_TRAINER_TALK
+    compare VAR_SPECIAL_RESULT, 1
+    goto_if_eq offer
+    compare VAR_SPECIAL_RESULT, 2
+    goto_if_eq beaten
     npc_msg message
+    goto finish
+offer:
+    buffer_int 0, VAR_SPECIAL_x8005
+    npc_msg_var VAR_SPECIAL_x8006
+    yesno VAR_SPECIAL_RESULT
+    compare VAR_SPECIAL_RESULT, 1
+    goto_if_eq declined
+    encounter_music VAR_SPECIAL_x8004
+    npc_msg MSG_ACCEPTED
+    wait_button
+    closemsg
+    living_trainer LIVING_TRAINER_BATTLE
+    trainer_battle VAR_SPECIAL_x8004, 0, 0, 0
+    check_battle_won VAR_SPECIAL_RESULT
+    compare VAR_SPECIAL_RESULT, 0
+    goto_if_eq lost
+    lockall
+    faceplayer
+    living_trainer LIVING_TRAINER_BEATEN
+    npc_msg MSG_WON
+    goto finish
+declined:
+    npc_msg MSG_DECLINED
+    goto finish
+beaten:
+    npc_msg MSG_BEATEN
+finish:
     wait_button_or_walk_away
     closemsg
+    releaseall
+    end
+lost:
+    white_out
     releaseall
     end
 .close

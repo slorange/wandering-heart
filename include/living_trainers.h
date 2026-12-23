@@ -16,6 +16,7 @@ typedef struct {
     u16 pokemon; // their Pokemon's sprite
     u16 wild;    // the wild opponent's sprite, or 0
     u16 x, z;
+    u16 tag;     // Badges, whether the player beat them, and their team
     u8 behind : 2; // direction from the trainer to their Pokemon
     u8 script : 6; // their line of dialogue, and what they are doing
     u8 phase;    // PHASE_LEFT
@@ -28,6 +29,8 @@ typedef struct {
     u8 encounters; // which wild Pokemon the map has, once checked
     u8 cooldown;
     u8 spawnTimer; // frames until the next runner may appear
+    u8 team; // picks the team of the living trainer in the current battle, or 0
+    u16 marks; // which trainers have an exclamation mark, by ID
     LivingTrainer trainers[LIVING_TRAINERS_MAX];
 } LivingTrainerRoster;
 

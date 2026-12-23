@@ -6776,11 +6776,13 @@ RunNewCommand NEW_COMMAND_FISHING_ROD_REMAINING, var
 RunNewCommand NEW_COMMAND_GIVE_JOHTO_BADGE, badgeId
 .endmacro
 
-// Dummy
-.macro DummyTextTreasure,slot,unk
+// Replaces an unused native command. See LivingTrainers_ScriptCommand.
+LIVING_TRAINER_TALK equ 0
+LIVING_TRAINER_BATTLE equ 1
+LIVING_TRAINER_BEATEN equ 2
+.macro living_trainer,action
 .halfword 209
-.byte slot
-.halfword unk
+.byte action
 .endmacro
 
 .macro TextMapName,slot,location
