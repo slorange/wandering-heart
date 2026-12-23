@@ -3,7 +3,7 @@
 grass, clear rows for two duelists and headbutt trees with room beside them.
 
 Writes one file for all maps, which the game reads one map at a time. To add a map, add it to
-MAPS. The file starts with the offset of every map header's part, or 0 if it has none.
+MAPS. The file starts with a bit for every map header that has a part, then the offset of each.
 
 Reads the original ROM, data/Headbutt.c and scripts/build/patch_apricorn_trees.py. The result only
 depends on those, so make runs this again only when one of them changes. The event patch
@@ -17,6 +17,7 @@ import re
 import struct
 import sys
 
+import ndspy.codeCompression
 import ndspy.narc
 from ndspy.rom import NintendoDSRom
 
@@ -29,14 +30,16 @@ from route29_vanilla_npcs import VANILLA_NPCS
 OUT = ROOT / "build/living_trainer_places.bin"
 HEADBUTT = ROOT / "data/Headbutt.c"
 MAP_HEADERS = 540
+HEADER_TABLE, HEADER_SIZE, HEADER_EVENTS = 0xF6BE0, 24, 16  # in ARM9
+BITS = 68
 LINE_BYTES = int(re.search(r"LIVING_TRAINER_LINE_BYTES = (\d+)",
                            (ROOT / "include/living_trainers.h").read_text(encoding="utf-8"))[1])
 
 GRASS = 0x0002
 # Ledges, by the direction in STEPS that they can be jumped in.
 LEDGES = {0x803A: 0, 0x803B: 1, 0x8039: 2, 0x8038: 3}
-WATER = 0x0015
 GROUND = {0x0000, 0x0400}
+DOOR_TILES = {0x69, 0x6E}  # animated doors and the ways into gates
 # A trainer and their Pokemon on each side.
 ROW = 4
 # Skip smaller duel areas. They would only add a few more choices.
@@ -45,33 +48,37 @@ SMALLEST_DUEL_AREA = 12
 BORDER = 4
 STEPS = ((0, -1), (0, 1), (-1, 0), (1, 0))
 
-# events: the zone event member.
 # trees: the map's name in data/Headbutt.c.
 # removed: object IDs of original NPCs that the event patch removes.
 # exits: where the lines of runners end and start, for each way out of the map. Runners who turn
 #   back use a line to another exit, by its place in this list.
-#   At a border, put them at least 14 tiles past it, so that runners are removed before they get
-#   there. At a door they are the warp's own tile, and runners come and go in full view. If it is
+#   At a border to another map in this list, lines of both maps meet on one tile for each
+#   direction, and runners continue from one to the other. At any other border, put them at least
+#   14 tiles past it, so that runners are removed before they get there.
+#   In towns, use the doors of Pokemon Centers, Marts and Gyms, but not of houses.
+#   At a door they are the warp's own tile, and runners come and go in full view. If it is
 #   two tiles wide, use one for each direction.
-# swim: a tile test for water that lines may cross because nobody sees it.
 Exit = namedtuple("Exit", "end start door")
-Map = namedtuple("Map", "events trees removed exits swim")
+Map = namedtuple("Map", "trees removed exits")
 
 
-def border(x, z):
-    return Exit((x, z), (x, z), False)
+def border(end, start=None):
+    return Exit(end, start or end, False)
 
 
 def door(end, start=None):
     return Exit(end, start or end, True)
 
 
+# Between Route 29 and Cherrygrove City. Everyone keeps to the right.
+WEST_R29, EAST_R29 = (574, 399), (574, 400)
 MAPS = {
-    # Route 29: east, west and the gate to Route 46. The eastern end crosses a pond.
-    33: Map(30, "route29", VANILLA_NPCS, (border(686, 400), border(560, 402), door((627, 389), (626, 389))),
-            lambda x, z: x > 680),
+    # Route 29: east, west and the gate to Route 46.
+    33: Map("route29", VANILLA_NPCS, (border((686, 400)), border(WEST_R29, EAST_R29), door((627, 389), (626, 389)))),
+    # Cherrygrove City: Routes 29 and 30, the Mart and the Pokemon Center.
+    67: Map("cherrygroveCity", {}, (border(EAST_R29, WEST_R29), border((548, 369)), door((555, 391)), door((564, 391)))),
 }
-# Lines from each border to each other one, and between a door and any other exit.
+# Lines from each border to each other one, and between a border and a door.
 LINES, DOOR_LINES = 3, 2
 # Extra steps that a line may take to avoid one tile of grass, and to avoid a turn.
 GRASS_COST, TURN_COST = 3, 0.6
@@ -80,7 +87,8 @@ USED_COST = 2.5
 
 
 def load_tiles(rom, header):
-    """Return the attributes of every tile on an outdoor map and in the cells next to it."""
+    """Return the attributes of every tile on an outdoor map, and with those of the cells next
+    to it, and the headers of the maps there."""
     def files(path):
         return ndspy.narc.NARC(rom.getFileByName(path)).files
     matrix, land = files("a/0/4/1")[0], files("a/0/6/5")
@@ -88,28 +96,48 @@ def load_tiles(rom, header):
     count = width * height
     headers = struct.unpack_from(f"<{count}H", matrix, 8)
     members = struct.unpack_from(f"<{count}H", matrix, 8 + 3 * count)
-    tiles, around = {}, {}
+    tiles, around, near = {}, {}, set()
     for cell in range(count):
-        if header not in headers[max(cell - 1, 0):cell + 2]:
+        x, z = cell % width, cell // width
+        beside_cell = ((x, z), (x - 1, z), (x + 1, z), (x, z - 1), (x, z + 1))
+        if all(headers[j * width + i] != header for i, j in beside_cell if 0 <= i < width and 0 <= j < height):
             continue
+        near.add(headers[cell])
         # Hand-edited terrain replaces whole members late in the build.
         if any((ROOT / "rawdata/changed_maps").rglob(f"{members[cell]} *.bin")):
             raise ValueError(f"land member {members[cell]} has a patch in rawdata/changed_maps")
-        attributes = struct.unpack_from("<1024H", land[members[cell]], 20)
+        # A block of sound data, which most routes leave empty, comes before the tiles.
+        magic, sounds = struct.unpack_from("<2H", land[members[cell]], 16)
+        if magic != 0x1234:
+            raise ValueError(f"land member {members[cell]} has an unknown format")
+        attributes = struct.unpack_from("<1024H", land[members[cell]], 20 + sounds)
         for i, value in enumerate(attributes):
-            tile = cell % width * 32 + i % 32, cell // width * 32 + i // 32
+            tile = x * 32 + i % 32, z * 32 + i // 32
             around[tile] = value
             if headers[cell] == header:
                 tiles[tile] = value
-    return tiles, around
+    # Header 0 is the empty space between maps.
+    return tiles, around, near - {0}
+
+
+def event_members(rom):
+    """Return the zone event member of every map header."""
+    arm9 = ndspy.codeCompression.decompress(rom.arm9)
+    return [struct.unpack_from("<H", arm9, HEADER_TABLE + i * HEADER_SIZE + HEADER_EVENTS)[0]
+            for i in range(MAP_HEADERS)]
 
 
 def event_tiles(data, ignore=()):
-    """Return the tiles of signs, objects and warps, except objects with the given IDs."""
+    """Return the tiles of signs, objects and warps, except objects with the given IDs.
+
+    Include every tile that an object can wander to."""
     signs, objects, warps, _ = parse_zone_event(data)
     found = {struct.unpack_from("<2I", signs, i + 4) for i in range(0, len(signs), 20)}
-    found |= {struct.unpack_from("<2H", obj, 24) for obj in objects
-              if struct.unpack_from("<H", obj)[0] not in ignore}
+    for obj in objects:
+        if struct.unpack_from("<H", obj)[0] not in ignore:
+            wide, high, x, z = struct.unpack_from("<4H", obj, 20)
+            wide, high = (0 if value == 0xFFFF else value for value in (wide, high))
+            found |= area_tiles((x - wide, z - high, 2 * wide + 1, 2 * high + 1))
     return found | {struct.unpack_from("<2H", warps, i) for i in range(0, len(warps), 12)}
 
 
@@ -130,7 +158,7 @@ def beside(tiles):
     return {(x + dx, z + dz) for x, z in tiles for dx, dz in STEPS} | set(tiles)
 
 
-def find_line(tiles, blocked, start, end, extra, swim):
+def find_line(tiles, blocked, start, end, extra):
     """Return every tile of the cheapest line, including the ledges it jumps over."""
     queue, came_from = [(0, start, -1, None)], {}
     while queue:
@@ -145,7 +173,7 @@ def find_line(tiles, blocked, start, end, extra, swim):
             if LEDGES.get(tiles.get(after)) == step:
                 after, total = (after[0] + dx, after[1] + dz), total + 1
             value = tiles.get(after)
-            if after != end and (after in blocked or not (value == WATER and swim(*after) or value in GROUND or value == GRASS)):
+            if after != end and (after in blocked or value not in GROUND | {GRASS}):
                 continue
             total += GRASS_COST * (value == GRASS) + TURN_COST * (facing not in (-1, step))
             heappush(queue, (total + extra.get(after, 0), after, step, (tile, facing)))
@@ -161,14 +189,17 @@ def find_line(tiles, blocked, start, end, extra, swim):
 
 
 def runner_lines(tiles, around, blocked, config):
-    """Return different lines between every two exits, each with the exit it leads to.
+    """Return different lines between the exits, each with the exit it leads to.
 
-    The lines between borders come first."""
+    The lines between borders come first. There are none from one door to another, or a town
+    would have too many."""
     lines = []
     for start, end in sorted(permutations(config.exits, 2), key=lambda pair: pair[0].door or pair[1].door):
+        if start.door and end.door:
+            continue
         extra = {}
         for _ in range(DOOR_LINES if start.door or end.door else LINES):
-            line = find_line(around, blocked, start.start, end.end, extra, config.swim)
+            line = find_line(around, blocked, start.start, end.end, extra)
             lines.append((config.exits.index(end), line))
             # They all share the way in and out of the route.
             xs = [x for x, _ in tiles]
@@ -278,24 +309,30 @@ def door_tiles(config):
 
 
 def find_spots(rom, header, config):
-    tiles, around = load_tiles(rom, header)
-    data = ndspy.narc.NARC(rom.getFileByName("a/0/3/2")).files[config.events]
-    events = event_tiles(data, config.removed) | added_trees(data, config.events)
+    tiles, around, near = load_tiles(rom, header)
+    members, files = event_members(rom), ndspy.narc.NARC(rom.getFileByName("a/0/3/2")).files
+    data, events = files[members[header]], set()
+    for other in near:
+        removed = MAPS[other].removed if other in MAPS else ()
+        events |= event_tiles(files[members[other]], removed) | added_trees(files[members[other]], members[other])
     warps = parse_zone_event(data)[2]
     warps = {struct.unpack_from("<2H", warps, i) for i in range(0, len(warps), 12)}
     if not door_tiles(config) <= warps:
         raise ValueError(f"Map {header} has no warp at {sorted(door_tiles(config) - warps)}")
+    wrong = [tile for tile in door_tiles(config) if around[tile] & 0xFF not in DOOR_TILES]
+    if wrong:
+        raise ValueError(f"The terrain of map {header} has no door at {sorted(wrong)}")
     lines = runner_lines(tiles, around, events, config)
     path = {tile for _, line in lines for tile in line}
     open_tiles = {t for t, value in tiles.items() if value in GROUND | {GRASS}}
     walkable = reachable(next(t for t in sorted(path) if t in open_tiles), open_tiles) - events
     grass = {t for t in walkable if tiles[t] == GRASS}
 
-    xs = [x for x, _ in tiles]
+    xs, zs = [x for x, _ in tiles], [z for _, z in tiles]
     landing = {(x + STEPS[LEDGES[value]][0], z + STEPS[LEDGES[value]][1])
                for (x, z), value in tiles.items() if value in LEDGES}
     ground = {(x, z) for x, z in walkable - grass - beside(events) - landing
-              if min(xs) + BORDER <= x <= max(xs) - BORDER}
+              if min(xs) + BORDER <= x <= max(xs) - BORDER and min(zs) + BORDER <= z <= max(zs) - BORDER}
     rows = [[], []]
     for x, z in ground:
         for vertical in range(2):
@@ -336,7 +373,7 @@ def pack_map(header, doors, grass, across, down, trees, lines):
 
 def unpack_map(data, header):
     """Return what pack_map() was given, with every line as a list of tiles, or None."""
-    start = struct.unpack_from("<I", data, 4 * header)[0]
+    start = struct.unpack_from("<I", data, BITS + 4 * header)[0]
     if not start:
         return None
     _, places, count, *areas, trees, _ = struct.unpack_from("<2H6B", data, start)
@@ -358,8 +395,14 @@ def unpack_map(data, header):
     return *found, beside_trees, lines
 
 
-def check_events(header, events):
-    """Stop the build if anything stands where living trainers can."""
+def check_events(directory):
+    """Stop the build if anything in the final events stands where living trainers can."""
+    members = event_members(NintendoDSRom.fromFile(ROOT / "rom.nds"))
+    for header in MAPS:
+        check_map(header, (directory / f"2_{members[header]:03}").read_bytes())
+
+
+def check_map(header, events):
     grass, across, down, trees, lines = unpack_map(OUT.read_bytes(), header)
     areas = [area_tiles(area) for area in grass + across + down]
     areas += [area_tiles((x - 1, z, 3, 1) if facing < 2 else (x, z - 1, 1, 3)) for x, z, facing in trees]
@@ -367,23 +410,25 @@ def check_events(header, events):
     for area in areas + [set(line[1:-1]) for _, line in lines]:
         blocked = area & event_tiles(events)
         if blocked:
-            raise ValueError(f"Living trainers could stand on {sorted(blocked)}. See {Path(__file__).name}")
+            raise ValueError(f"Living trainers on map {header} could stand on {sorted(blocked)}. See {Path(__file__).name}")
 
 
 def main():
     rom = NintendoDSRom.fromFile(ROOT / "rom.nds")
-    index, maps = [0] * MAP_HEADERS, b""
+    # Bit 0 is always set, to tell that the bits are loaded.
+    bits, index, maps = 1, [0] * MAP_HEADERS, b""
     for header, config in MAPS.items():
         spots = find_spots(rom, header, config)
         maps += bytes(len(maps) % 4)
-        index[header] = 4 * MAP_HEADERS + len(maps)
+        bits |= 1 << header
+        index[header] = BITS + 4 * MAP_HEADERS + len(maps)
         maps += pack_map(header, door_tiles(config), *spots)
         grass, across, down, trees, lines = spots
         print(f"living trainer places, map {header}: {len(grass)} grass areas, {len(across)} + {len(down)} duel areas, "
               f"{len(trees)} places beside trees, runner lines of {[len(line) - 1 for _, line in lines]} steps")
     OUT.parent.mkdir(parents=True, exist_ok=True)
     # The game always reads a whole LivingTrainerMap, so leave room after the last one.
-    OUT.write_bytes(struct.pack(f"<{MAP_HEADERS}I", *index) + maps + bytes(10 + LINE_BYTES))
+    OUT.write_bytes(bits.to_bytes(BITS, "little") + struct.pack(f"<{MAP_HEADERS}I", *index) + maps + bytes(10 + LINE_BYTES))
 
 
 if __name__ == "__main__":

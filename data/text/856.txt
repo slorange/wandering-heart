@@ -1,0 +1,40 @@
+I race my shadow every single\nmorning.\rIt always wins the first leg!
+I tried a shortcut through the\ngrass once.\rThree battles later, I came in\nlast!
+See that bend up ahead?\nThat’s where I make my move!
+I took a wrong turn somewhere\nand ended up right back here!
+Back and forth, back and forth!\nI’m getting dizzy!
+Five laps down, one to go!\r...Wait. Was that four?
+There’s something good in this\ngrass. I can feel it!\rI’ve been feeling it since\nTuesday.
+My shoes are soaked. My socks\nare soaked.\rBut I’m not leaving until I catch\nsomething!
+The grass keeps rustling right\nin front of me!\r...Oh. That’s just me, isn’t it?
+Can’t talk! I’m in the middle\nof a battle!
+One more hit should do it!\r...I’ve been saying that for\na while now.
+I’m winning, right?\nTell me I’m winning!
+I knew it! I knew there was\nsomething good in here!
+Finally! Something bit!\rDon’t scare it off!
+See? This time it really wasn’t\njust me rustling!
+My partner sets the pace.\nI’m just trying to keep up!
+Don’t blink! My partner’s about\nto turn this around!
+Loser buys lunch.\nI already know what I want!
+One more good whack and\nsomething’s bound to fall out!
+My partner’s head is harder\nthan this tree.\rWe’ve checked!
+We split the work evenly.\rMy partner hits the tree,\nand I cheer!
+Sorry, tree!\nIt’s nothing personal!
+Whoa! It dropped right out\nof the tree!
+See? That tree never stood\na chance!
+Go, go, go!\rThis is my favorite part!
+I think we woke it up.\nIt doesn’t look happy!
+You don’t have any Badges yet?\nNeither do I!\rWant to battle?
+You have one Badge? So do I!\rWant to battle?
+You have {STRVAR_1 52, 0, 0} Badges?\nSo do I!\rHow about a battle?
+We both have {STRVAR_1 52, 0, 0} Badges!\rThat makes this a fair fight.\nWant to battle?
+{STRVAR_1 52, 0, 0} Badges, huh? Same here!\rLet’s see who worked harder\nfor them. Want to battle?
+I just counted my Badges.\nI’ve got {STRVAR_1 52, 0, 0}, same as you!\rAre you up for a battle?
+All right! Here we go!
+No problem. Maybe next time!
+Phew! What a battle!\nYou’re really good!
+That was a great battle!\rI’ll need to train some more\nbefore the next one.
+We have the same number of\nBadges? Then let’s battle!\rI’m almost done here.\nJust give me a moment!
+Oh, you want to battle?\nI’d love to!\rLet me finish this one first!
+You want to battle me, too?\nGet in line!\rWe’ve been at this for ages!
+A battle? Sure, as soon as\nI’ve won this one!\r...It might take a while.

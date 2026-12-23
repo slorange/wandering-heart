@@ -703,6 +703,8 @@ arm9 BufferItemNamePlural 0200C134 3
 # Create and remove living trainers around the player (field overlay 131).
 arm9 LivingTrainers_FieldFrame 0203E16C bl
 0001 LivingTrainers_FieldLoad 021E654A bl
+# Every map shares their scripts and text.
+arm9 LivingTrainers_LoadScriptFiles 020400F4 bl
 # Talk to them from a few tiles away when an A press finds nothing else.
 0001 LivingTrainers_FindPersonInFront 021E6C30 bl
 0001 LivingTrainers_FindOtherScript 021E6CEA bl

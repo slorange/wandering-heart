@@ -3,7 +3,16 @@
 
 #include "types.h"
 
+// Regulars on each map.
 #define LIVING_TRAINERS_MAX 8
+
+// Maps that can have people at once: the player's and the one next to it.
+#define LIVING_TRAINER_MAPS 2
+
+// The first of their scripts, which every map shares, and how many there are.
+// They and their text have files of their own. The build writes text file 855 itself.
+enum { LIVING_TRAINER_SCRIPTS = 10600, LIVING_TRAINER_SCRIPT_COUNT = 26 };
+enum { LIVING_TRAINER_SCRIPT_FILE = 965, LIVING_TRAINER_TEXT_FILE = 856 };
 
 // Set in a Pokemon's sprite number when it is shiny.
 #define LIVING_TRAINER_SHINY 0x8000
@@ -18,20 +27,24 @@ typedef struct {
     u16 x, z;
     u16 tag;     // Badges, whether the player beat them, and their team
     u8 behind : 2; // direction from the trainer to their Pokemon
-    u8 script : 6; // their line of dialogue, and what they are doing
+    u8 script : 6; // their line of dialogue, and what they are doing, from LIVING_TRAINER_SCRIPTS
     u8 phase;    // PHASE_LEFT
     u8 state[4]; // the first four state bytes
 } LivingTrainer;
 
 typedef struct {
     u16 mapId; // 0 when nobody has been rolled
-    u16 away;  // frames since the player left the map
+    u16 away;  // frames since the player was near the map
     u8 encounters; // which wild Pokemon the map has, once checked
-    u8 cooldown;
-    u16 spawnTimer; // frames until the next runner may appear
-    u8 team; // picks the team of the living trainer in the current battle, or 0
-    u16 marks; // which trainers have an exclamation mark, by ID
     LivingTrainer trainers[LIVING_TRAINERS_MAX];
+} LivingTrainerVisit;
+
+typedef struct {
+    LivingTrainerVisit maps[LIVING_TRAINER_MAPS];
+    u8 cooldown;
+    u8 team; // picks the team of the living trainer in the current battle, or 0
+    u16 spawnTimer; // frames until the next runner may appear
+    u32 marks; // which trainers have an exclamation mark, by ID
 } LivingTrainerRoster;
 
 // Where trainers can start. gen_living_trainer_spots.py finds these.
