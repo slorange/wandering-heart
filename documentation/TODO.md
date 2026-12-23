@@ -26,6 +26,8 @@ Implemented or suspected-fixed items that still need an in-game playtest before 
 - **S.S. Aqua** - Confirm the captain mentions Plates without giving an item before or after Blue, including on a repeat trip. Sail both directions without doing either quest. Start hide-and-seek, leave, return, find the girl on B1F and receive one Ability Patch. Test a full Bag and retry, a previous crossing on an older save, and the sailor battle before and after the search. Check that the reunion never announces the wrong port and the reward cannot repeat.
 - **Silph Co.** - Test the elevator without Rotom and with Rotom leading, then check the appliance room and return trip.
 - **Pallet Town — after Red** - Verify no starter scene or Poké Balls appear and Mr. Pokémon offers the Orb directly. Try an older save awaiting a starter by visiting Oak’s lab first. Confirm rematching Red leaves quest progress intact and Oak still gives the Jade Orb when eligible.
+- **Continue with an alternate-form Pokémon leading** - Save outdoors with an alternate form other than Unown at the front of the party, then restart and continue. Check that the game loads. Its follower may briefly use the base form’s sprite. Also check that a few followers look right, including a large one.
+- **Cherrygrove rival scene** - Trigger it while living trainers run through the eastern exit. Check that nobody blocks the scene or gets stuck.
 - **Pickup ability** - Check the reward cutoffs at levels 40 and 80 and verify that level 100 yields only Pokémon upgrades.
 
 ---
@@ -36,6 +38,19 @@ Implemented or suspected-fixed items that still need an in-game playtest before 
 - All methods to acquire gym leader phone numbers. Look into these one at a time, we like gym leaders being out in the world, but we don't need the phone numbers for rematch. We also don't like having them missing from their gyms, so even if they're out there we want them available in the gym.
 - Rival Dialog needs to be encounter-order neutral.
 
+### Living trainers
+
+See [World-9](DESIGN-WORLD.md#world-9-living-trainers). Route 29 and Cherrygrove City are done. [Future-10](DESIGN-FUTURE.md#future-10-living-trainers--interactions) holds the rest, such as trades.
+
+- **Headbutt Pokémon** - Only pick Pokémon that can learn Headbutt for trainers who headbutt trees.
+- **Remaining routes and cities** - Add them one at a time and review each map’s fixed trainers. Route 30 is next.
+- **Badge counts by area** - Remove low Badge counts where wild levels are higher.
+- **Surfing trainers** - Needed for the water routes, which have almost no ground.
+- **Doors** - Add the animation and sound when trainers go in or out.
+- **Pokémon Centers.** Trainers visit the [shared hub](DESIGN-WORLD.md#world-5-shared-pokémon-center-hub), for example looking for a trade.
+- **Cyclists.** Some trainers pass through on a bike.
+- **Duels.** Let them end, so that the two trainers can battle the player, and rotate their Pokémon over time.
+- **Teams.** Put the Pokémon that follows a trainer on their battle team.
 ---
 
 ## Needs Design Decision

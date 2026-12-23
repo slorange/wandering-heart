@@ -17,7 +17,7 @@
 | [World-6. Unown collection quest](#world-6-unown-collection-quest) | IMPLEMENTED |
 | [World-7. Pokémon Research Society](#world-7-pokémon-research-society) | PARTIALLY IMPLEMENTED |
 | [World-8. Day Care, Breeding & EV Training](#world-8-day-care-breeding--ev-training) | IMPLEMENTED |
-| Living trainers & interactions | Moved — [Future-10](DESIGN-FUTURE.md#future-10-living-trainers--interactions) |
+| [World-9. Living trainers](#world-9-living-trainers) | PROTOTYPED |
 
 ---
 
@@ -392,3 +392,42 @@ The girl runs EV training in the former Day Care house on Route 5.
 - Sleeping and time spent offline do not advance breeding, IV training, or EV training.
 - Pokégear notifications are limited to the Daycare IV training and Pokémon Training Camp completion calls. Each service calls once per training cycle.
 - If a Pokémon already meets the training goal at enrollment, the facility worker tells the player immediately in person. Enrollment itself never triggers a completion call.
+
+---
+
+# World-9. Living trainers
+
+**Status: Prototyped** — on Route 29 and in Cherrygrove City.
+
+Living trainers should make Johto and Kanto feel populated by people on journeys of their own. They replace most ordinary fixed opponents on **routes** and visit **cities**. Deferred changes are in [Future-10](DESIGN-FUTURE.md#future-10-living-trainers--interactions).
+
+## People
+
+Each trainer has a random appearance, Badge count, Pokémon that follows them. It is never Legendary, Mythical or Unown.
+
+A map’s trainers stay the same while the player is there, through menus and battles, and for about three minutes after leaving. After that, new people take their place. Trainers running through are only passing and are gone once out of sight. The Pokémon that trainers meet come from the save’s [generated ecology](DESIGN-WILDS.md#wilds-6-per-save-wild-ecology-shuffle), so they see what the player can see there.
+
+## Activities
+
+Each map uses the activities it has room for.
+
+| Activity | Behaviour | Status |
+| -------- | --------- | ------ |
+| **Passing through** | Run from one way out of the map to another and avoid grass where possible. Runners continue onto the next map if it has living trainers. In cities they also use the doors of Pokémon Centers, Marts and Gyms, but not of houses. | Implemented |
+| **Searching the grass** | Run back and forth in the grass and sometimes battle a wild Pokémon. | Implemented |
+| **Battling each other** | Two trainers stand with their Pokémon between them. | Implemented |
+| **Headbutting trees** | Their Pokémon rams a tree. Every second hit brings down a wild Pokémon to battle. | Implemented |
+| **Fishing** | Stand at the water beside their Pokémon until something bites, then battle it. Trainers with more Badges have a better rod. | Implemented |
+| **Surfing** | Travel across water on a Pokémon. | Planned |
+
+## Talking and battles
+
+Every trainer has something to say and can be talked to from a few tiles away. Those with as many Badges as the player have an exclamation mark over their head and offer a battle, which the player can decline. Matching counts are more common than others. Trainers already in a battle keep their mark but say they are busy. Each trainer can be beaten once.
+
+## Rollout rules
+
+Add maps **one at a time** and review the fixed opponents there. Expect to remove most ordinary ones. Check for quest, dialogue and progression dependencies before removing anyone, and preserve non-battle NPCs.
+
+- **Keep** every existing Gym trainer. In the city, living trainers enter and exit gyms, but inside the gym, no living trainers.
+- **Keep** the 11 Bikers on Route 17 and Charles on Route 18 as permanent opponents for the [Cycling Road Biker Challenge](#plate-research). Their parties still use the Biker class’s Poison and Steel pool. Preserve each rider’s defeat record so earlier wins count.
+- **Review individually** before deciding whether to keep the existing trainers on Route 25 and in Sprout Tower.

@@ -155,42 +155,27 @@ Give opponents a collection larger than their committed roster and have the AI c
 
 # Future-10. Living trainers & interactions
 
-Living trainers should make Johto and Kanto feel populated by people on journeys of their own.
+The living trainers themselves are in [World-9](DESIGN-WORLD.md#world-9-living-trainers). This section holds what they could do later.
 
-## Living trainers
 
-Populate **routes, cities and Pokémon Centers** with visiting trainers. Keep Gyms unchanged, including every existing Gym trainer. Choose activities that fit each map, so a trainer travelling along a route might be passing through town or looking for a trade at a Pokémon Center.
-
-Review existing battle NPCs **one route at a time** as living trainers roll out. Expect to remove most ordinary fixed opponents. Check for quest, dialogue and progression dependencies before removing anyone. Preserve non-battle NPCs.
-
-- **Keep** the 11 Bikers on Route 17 and Charles on Route 18 as permanent opponents for the [Cycling Road Biker Challenge](DESIGN-WORLD.md#plate-research). Their parties still use the Biker class’s Poison and Steel pool. Preserve each rider’s defeat record so earlier wins count.
-- **Review individually** before deciding whether to keep the existing trainers on Route 25 and in Sprout Tower.
-
-### Simulation requirements
-
-Generate a population on entry and keep it for that map visit. Opening menus, returning from battle or talking again leaves the same trainers and offers in place. Leaving the map discards the population. Returning generates a fresh one. The first version needs no permanent trainer records or off-screen simulation.
-
-Generate each trainer’s identity (appearance, class, Badge count and Pokémon), activity and interaction separately. Location can influence Badge distribution and available activities. A cyclist could sell items, a fisher could propose a trade and a trainer searching the grass could offer a battle.
-
-### Activities
-
-- Run or cycle from one exit to another, avoiding grass where possible.
-- Search the grass, optionally alternating on a fixed or random timer between running around and battling a wild Pokémon. Line up the trainer, their Pokémon and the wild Pokémon in that order.
-- Stage a battle between two trainers with their Pokémon between them. Optionally rotate the Pokémon over time.
-- Fish or Surf on a Pokémon where suitable sprites are available.
-- Headbutt a tree, sometimes triggering a wild battle.
 
 ## Trainer interactions
 
-Trainers already in battle are busy. Other trainers can stop to talk and offer one of the following interactions.
+Trainers offer flavour dialogue and [battles](DESIGN-WORLD.md#talking-and-battles) so far. Generate the interaction separately from the trainer’s identity and activity. A cyclist could sell items, a fisher could propose a trade and a trainer searching the grass could offer a battle. Offers stay the same for as long as the trainer does.
 
-- **Battle.** Offer a battle when the trainer’s Badge count matches the player’s.
 - **Pokémon trade.** Roll the wanted and offered lists independently, initially trying 1–6 species per list. The player can exchange any one wanted Pokémon for any one offered Pokémon. The lists stay fixed for the visit.
 - **Buy or sell items.** A trainer may buy selected items from the player or sell selected stock. Use the midpoint between what a Mart charges and what it pays the player for that item, in either direction. For example, an item costing ₽2,000 with a ₽1,000 resale value changes hands for ₽1,500. Use actual shop prices, including purchase-only overrides. Rare TMs and held items are possible stock (see [Items-2](DESIGN-ITEMS.md#items-2-tms) and [Items-4](DESIGN-ITEMS.md#items-4-shops)).
 - **Local knowledge.** Describe a Pokémon they are looking for in grass, in trees, while fishing or while surfing. Use that save’s [generated ecology](DESIGN-WILDS.md#wilds-6-per-save-wild-ecology-shuffle).
 - **Conversation.** Talk about a Gym they are struggling with, a strategy that worked or a general travel tip.
 
 Once [Location Discovery](#location-discovery) is available, trainers could request a location in exchange for a comparable lead or a small reward, or sell a lead for a modest fee. Watching a trainer fight a wild Pokémon could reveal that wild species’ location, as could hearing what the trainer is searching for here. Seeing a trainer’s own Pokémon alone gives no location credit.
+
+### Wishlist
+
+Let the player keep a short list of Pokémon and items they want. Trainers who offer something on it get an exclamation mark, like those who offer a battle.
+
+- **Mark.** Decide whether offers share the battle mark or get their own, so that the player can tell them apart from a distance.
+- **Choosing entries.** Add Pokémon from the Pokédex. Items need another place, because the Bag only lists what the player already has. Decide whether a wish covers one species or its whole family.
 
 ---
 
@@ -247,7 +232,7 @@ Ideas that do not have their own `Future-*` section yet.
 
 ## Location Discovery
 
-Track **Located** separately from **Seen** and **Caught**. A wild encounter records the location even if the player flees. A Gym Leader or a [living Trainer](#future-10-living-trainers--interactions) can give a lead before the player has seen the Pokémon. Seeing a Trainer use it in battle alone reveals nothing about where to find it.
+Track **Located** separately from **Seen** and **Caught**. A wild encounter records the location even if the player flees. A Gym Leader or a [living Trainer](#trainer-interactions) can give a lead before the player has seen the Pokémon. Seeing a Trainer use it in battle alone reveals nothing about where to find it.
 
 Mark known leads in the Pokédex and let players revisit them on the Area screen. Replace the static habitat data with locations from that save’s randomized ecology. Show the map, encounter method and relevant time, level or Badge requirements. For special sources, give directions to the reward or exchange instead of marking a wild habitat.
 

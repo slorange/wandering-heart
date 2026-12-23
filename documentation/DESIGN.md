@@ -10,7 +10,7 @@
 
 | Document | Prefix | Topics |
 | -------- | ------ | ------ |
-| [DESIGN-WORLD.md](DESIGN-WORLD.md) | `World-*` | Open-world principles, travel, gating, HMs, accelerated time, shared Pokémon Center services, Unown collection quest, Pokémon Research Society, Day Care, breeding and EV training |
+| [DESIGN-WORLD.md](DESIGN-WORLD.md) | `World-*` | Open-world principles, travel, gating, HMs, accelerated time, shared Pokémon Center services, Unown collection quest, Pokémon Research Society, Day Care, breeding and EV training, living trainers |
 | [DESIGN-ITEMS.md](DESIGN-ITEMS.md) | `Items-*` | Item acquisition, TMs, evolution, shops, berries, Apricorns, Poké Balls |
 | [DESIGN-WILDS.md](DESIGN-WILDS.md) | `Wilds-*` | Ecology seed, wild levels, fishing, content scope |
 | [DESIGN-BATTLES.md](DESIGN-BATTLES.md) | `Battle-*` | Fair trainer fights, badge caps, Gyms, EXP, generated trainer parties |
@@ -28,6 +28,6 @@
 
 **Initial Release:** Pick a starting city and a starter, then play through a stripped-down HGSS where major story gates and fetch quests are gone or shortened. Wild levels scale with distance from the starting city, and trainer levels scale with your badge progress. Post-battle healing and no items from either side for fair battles, full-party EXP and EVs to reduce grinding, and badge-based level caps to ensure difficulty. HMs awarded by Gym leaders rather than quests. Shops sell renewable TMs and evolution items. The playable dex is Generations I–IV plus a few additions.
 
-**Future Plans:** Expand **wild ecology** to all encounter methods and save persistence ([Wilds-6](DESIGN-WILDS.md#wilds-6-per-save-wild-ecology-shuffle) grass PoC in release); **generated trainer and Gym parties** and smarter Gym scaling; **living trainers** who move and rematch; **dynamic battles** where you pull from the full PC instead of a fixed party of six; a faster **day/night clock** and **Apricorn crafting** economy; **map connectivity** edits — see [DESIGN-FUTURE.md](DESIGN-FUTURE.md). Release blockers are tracked in **TODO.md** (document map).
+**Future Plans:** Expand **wild ecology** to all encounter methods and save persistence ([Wilds-6](DESIGN-WILDS.md#wilds-6-per-save-wild-ecology-shuffle) grass PoC in release); **generated trainer and Gym parties** and smarter Gym scaling; **living trainers** who trade, sell items and visit Pokémon Centers; **dynamic battles** where you pull from the full PC instead of a fixed party of six; a faster **day/night clock** and **Apricorn crafting** economy; **map connectivity** edits — see [DESIGN-FUTURE.md](DESIGN-FUTURE.md). Release blockers are tracked in **TODO.md** (document map).
 
 ---
