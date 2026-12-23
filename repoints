@@ -21,7 +21,7 @@ arm9 sPocketCounts 08077C14
 #endif
 
 0001 gOWTagToFileNum 021F92FC
-0001 gOWTagToFileNum 021FA280
+0001 gFollowerSizes 021FA280
 arm9 gApricornTreeTags 020640C4
 0001 gApricornFruitTags 02204AA0
 #arm9 gIconPalTable 02074408

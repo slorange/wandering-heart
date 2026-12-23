@@ -249,7 +249,7 @@ def verify_tree_colours(rom):
         assert spawned[-1] == (0x0300E000, tag, 401, 202)
 
     _, field_base, _, _, _, _, field_file, _ = struct.unpack_from('<8I', rom.arm9OverlayTable, 131*32)
-    table_offset = m.r32(0x021FA280) - field_base
+    table_offset = m.r32(0x021F92FC) - field_base
     field_data = rom.files[field_file]
     assert 0 <= table_offset < len(field_data)
     table = {}

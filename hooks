@@ -700,6 +700,10 @@ arm9 BufferItemNamePlural 0200C134 3
 # Enlarge the sprite pool shared by field effects such as grass rustles.
 0001 FieldEffects_InitLarge 021E64D4 bl
 
+# Work out the graphics of followers and fishing trainers instead of listing them all.
+0001 Overworld_FindGraphics 021F92DC 3
+0001 Overworld_FindDrawType 021FA248 3
+
 # Create and remove living trainers around the player (field overlay 131).
 arm9 LivingTrainers_FieldFrame 0203E16C bl
 0001 LivingTrainers_FieldLoad 021E654A bl

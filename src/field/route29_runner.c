@@ -66,8 +66,10 @@ _Static_assert(LIVING_TRAINER_MAPS == 2, "OTHER_MAP is one bit");
 enum { SEARCH_DIR = AIM, SEARCH_LEFT = LINE, SEARCH_LENGTH = BLOCKED, TILE_GRASS = 2 };
 enum { SEARCH_SHIFTING = 0x10, SHORTEST_LINE = 3 };
 
-// Which wild Pokemon a map has, in ENCOUNTERS.
-enum { ENCOUNTERS_KNOWN = 1, ENCOUNTERS_GRASS = 2, ENCOUNTERS_HEADBUTT = 4 };
+// Where a trainer finds wild Pokemon. In a visit's ENCOUNTERS, the bit 2 << kind
+// tells whether the map has any.
+enum { WILD_GRASS, WILD_TREE, WILD_WATER, WILD_KINDS };
+enum { ENCOUNTERS_KNOWN = 1 };
 
 // Distances in tiles from the player. The camera shows about 9 tiles to each
 // side, 9 north and 7 south, and a tall Pokemon can reach in from further
@@ -92,9 +94,14 @@ enum { PHASE_LEFT = STEPS + 1, FOE_TURN, LUNGE_FRAME, FIGHT_DIR, FALLING, PIXEL 
 // Pokemon to the tree. PHASE_LEFT counts the hits until a wild one drops out.
 enum { TREE_DIR = AIM, HITS_PER_DROP = 2, FALL_FRAMES = 10 };
 
+// People fishing work the same way, with a tug on the rod for a hit. Both they and
+// their Pokemon face the water, side by side. While FALLING counts down, the wild
+// one is jumping out of it.
+enum { WATER_DIR = TREE_DIR };
+
 // The script a trainer runs when talked to, counted from LIVING_TRAINER_SCRIPTS
 // (see Role). Each is one line of dialogue, and
-// the range it is in says what the trainer is doing. Searchers and headbutters
+// the range it is in says what the trainer is doing. All but duelists and runners
 // switch to the line LINES further on for a wild battle. Keep these in step
 // with scr_seq_living_trainers.s.
 enum {
@@ -105,7 +112,9 @@ enum {
     SCRIPT_DUEL = SCRIPT_SEARCH_BATTLE + LINES,
     SCRIPT_HEADBUTT = SCRIPT_DUEL + LINES,
     SCRIPT_HEADBUTT_BATTLE = SCRIPT_HEADBUTT + LINES,
-    SCRIPT_END = SCRIPT_HEADBUTT_BATTLE + LINES,
+    SCRIPT_FISH = SCRIPT_HEADBUTT_BATTLE + LINES,
+    SCRIPT_FISH_BATTLE = SCRIPT_FISH + LINES,
+    SCRIPT_END = SCRIPT_FISH_BATTLE + LINES,
 };
 _Static_assert(SCRIPT_END == LIVING_TRAINER_SCRIPT_COUNT, "must match the script file");
 
@@ -121,8 +130,8 @@ enum { MAX_BADGES = 16, MATCH_ODDS = 4 };
 enum { MSG_OFFER = 26, OFFERS = 4 };
 
 // Nobody is in the map's event list. ManageTrainers creates everyone near the
-// player. Runners are only passing through. The regulars, who are searchers,
-// duelists or headbutters, each have a record in gLivingTrainers, so the player finds them again.
+// player. Runners are only passing through. The regulars, who are everyone else,
+// each have a record in gLivingTrainers, so the player finds them again.
 // Runners come first, then the regulars, then every trainer's Pokemon in the
 // same order, then the regulars' wild opponents. Two duelists have
 // neighbouring IDs, and the first one is an even number of IDs from FIRST_REGULAR.
@@ -141,7 +150,8 @@ enum {
 _Static_assert(SCRIPT_RUNNER + RUNNERS == SCRIPT_SEARCH, "each runner needs a line");
 
 // Duelists and headbutters keep this far from each other, on one axis.
-enum { SPREAD = 12 };
+// People fishing may stand closer to others, because shores are short.
+enum { SPREAD = 12, FISHING_SPREAD = 6 };
 
 // Character graphics slots to use at most, out of 29. Harvesting an Apricorn
 // tree needs two more.
@@ -163,10 +173,14 @@ static const s8 sLunge[] = {1, 3, 6, 6, 4, 3, 2, 1, 0};
 static const s8 sRecoil[] = {0, 0, -1, -3, -3, -2, -1, -1, 0};
 // Towards the tree, after a short run-up.
 static const s8 sHeadbutt[] = {-1, -2, -3, -4, -4, 2, 8, 7, 4, 2, 1, 0};
+// Something pulls on the rod twice.
+static const s8 sTug[] = {1, 2, 2, 1, 0, 0, 1, 3, 3, 2, 1, 0};
+_Static_assert(NELEMS(sTug) == NELEMS(sHeadbutt), "LureWild uses either");
 
 // Everyone who can appear, with the trainer entry for battles against them. Keep
 // to the standard 6,760-byte person format in a/0/8/1. Must hold more entries
-// than TRAINERS.
+// than TRAINERS. After a change, run scripts/dev/draw_fishing_sprites.py.
+enum { FISHERMAN = 347 };
 static const struct { u16 sprite, trainer; } sPeople[] = {
     {146, 504}, // Schoolboy
     {220, 87}, // Sage
@@ -196,6 +210,7 @@ static const struct { u16 sprite, trainer; } sPeople[] = {
     {377, 475}, // Maniac
     {378, 476}, // Juggler
 };
+_Static_assert(NELEMS(sPeople) == LIVING_TRAINER_PEOPLE, "everyone needs a fishing sprite");
 
 static int Role(const LocalMapObject *obj)
 {
@@ -223,12 +238,23 @@ static BOOL IsDuelist(int script)
 
 static BOOL IsHeadbutter(int script)
 {
-    return script >= SCRIPT_HEADBUTT;
+    return script >= SCRIPT_HEADBUTT && script < SCRIPT_FISH;
+}
+
+static BOOL IsFisher(int script)
+{
+    return script >= SCRIPT_FISH;
 }
 
 static BOOL IsInWildBattle(int script)
 {
-    return (script >= SCRIPT_SEARCH_BATTLE && script < SCRIPT_DUEL) || script >= SCRIPT_HEADBUTT_BATTLE;
+    return (script >= SCRIPT_SEARCH_BATTLE && script < SCRIPT_DUEL)
+        || (script >= SCRIPT_HEADBUTT_BATTLE && script < SCRIPT_FISH) || script >= SCRIPT_FISH_BATTLE;
+}
+
+static int WildKind(int script)
+{
+    return IsFisher(script) ? WILD_WATER : IsHeadbutter(script) ? WILD_TREE : WILD_GRASS;
 }
 
 static BOOL IsPokemon(const LocalMapObject *obj)
@@ -349,20 +375,32 @@ static int RollTag(void)
     return LAYOUT | badges << TAG_BADGES | Random(TEAMS) << TAG_TEAM;
 }
 
-// Pick a trainer sprite that nobody else has.
-static u16 RollSprite(void *manager)
+// The place in sPeople of someone with this sprite, fishing or not.
+static int FindPerson(int gfxId)
 {
-    unsigned person = Random(NELEMS(sPeople));
+    unsigned person = gfxId - LIVING_TRAINER_FISHING_TAGS;
+    if (person < NELEMS(sPeople))
+        return person;
+    for (person = 0; person < NELEMS(sPeople); person++) {
+        if (sPeople[person].sprite == gfxId)
+            return person;
+    }
+    return 0;
+}
+
+// The given person, or the next one who is not here yet.
+static int FreePerson(void *manager, int person)
+{
     for (int id = FIRST_ID; id < FIRST_ID + TRAINERS; id++) {
         LocalMapObject *runner = id < FIRST_REGULAR ? GetMapObjectByID(manager, id) : NULL;
         int taken = id >= FIRST_REGULAR ? Record(id)->gfxId : runner ? runner->gfxId : 0;
-        if (taken == sPeople[person].sprite) {
-            // Check everyone again for the next sprite.
+        if (taken && FindPerson(taken) == person) {
+            // Check everyone again for the next person.
             person = (person + 1) % NELEMS(sPeople);
             id = FIRST_ID - 1;
         }
     }
-    return sPeople[person].sprite;
+    return person;
 }
 
 // Base forms already have entries in the field's expanded graphics table.
@@ -379,26 +417,27 @@ static u16 RollCompanion(void)
 
 // Whether the wild encounter generator has Pokemon for this map and method.
 // Without any it does not fail, but returns its placeholder species.
-static BOOL HasWildPokemon(const struct EncounterOverlayApi *api, u32 mapId, BOOL headbutt)
+static BOOL HasWildPokemon(const struct EncounterOverlayApi *api, u32 mapId, int kind, int rod)
 {
-    return api->rollSpecies(MapHeader_GetWildEncounterBank(mapId),
-        headbutt ? ECOLOGY_METHOD_HEADBUTT : ECOLOGY_METHOD_LAND) != 0;
+    static const u8 sMethods[] = {ECOLOGY_METHOD_LAND, ECOLOGY_METHOD_HEADBUTT, ECOLOGY_METHOD_OLD_ROD};
+    return api->rollSpecies(MapHeader_GetWildEncounterBank(mapId), sMethods[kind] + (kind == WILD_WATER ? rod : 0)) != 0;
 }
 
 // Roll a wild Pokemon exactly as an encounter on this map would, in the grass or
 // from a tree, then keep only its sprite and whether it is shiny. This never returns a roamer. Keep the
 // overlay open throughout, so that it only loads once.
-static BOOL RollWild(FieldSystem *fsys, ObjectEvent *event, BOOL headbutt)
+static BOOL RollWild(FieldSystem *fsys, ObjectEvent *event, int kind, int rod)
 {
+    static const u8 sTypes[] = {WILD_ENCOUNTERTYPE_LAND, WILD_ENCOUNTERTYPE_HEADBUTT, WILD_ENCOUNTERTYPE_FISH};
     BOOL owned;
     struct PartyPokemon *mon = NULL;
     const struct EncounterOverlayApi *api = EncounterOverlay_Open(&owned);
     if (!api)
         return FALSE;
-    if (HasWildPokemon(api, fsys->location->mapId, headbutt)) {
+    if (HasWildPokemon(api, fsys->location->mapId, kind, rod)) {
         // Refresh the level cap, which can be left over from the previous map.
         api->cacheCap(fsys);
-        mon = api->createWild(headbutt ? WILD_ENCOUNTERTYPE_HEADBUTT : WILD_ENCOUNTERTYPE_LAND, 255, 32);
+        mon = api->createWild(sTypes[kind], kind == WILD_WATER ? rod : 255, 32);
     }
     EncounterOverlay_Close(owned);
     if (!mon)
@@ -453,7 +492,14 @@ static LivingTrainer *RollTrainer(void *manager, int id, int script, int x, int 
             i = first - 1;
         }
     }
-    trainer->gfxId = RollSprite(manager);
+    int person = Random(NELEMS(sPeople));
+    if (script == SCRIPT_FISH) {
+        if (gf_rand() & 1)
+            person = FindPerson(FISHERMAN);
+        trainer->gfxId = LIVING_TRAINER_FISHING_TAGS + FreePerson(manager, person);
+    } else {
+        trainer->gfxId = sPeople[FreePerson(manager, person)].sprite;
+    }
     trainer->pokemon = RollCompanion();
     trainer->tag = RollTag();
     trainer->x = x;
@@ -525,22 +571,41 @@ static void RollHeadbutter(void *manager, int id, const LivingTrainerTree *trees
     }
 }
 
+// Place someone at the water with their Pokemon beside them.
+static void RollFisher(void *manager, int id, const LivingTrainerFishing *places)
+{
+    const LivingTrainerMap *map = &sMaps[Slot(id)];
+    for (int tries = 0; tries < 16; tries++) {
+        const LivingTrainerFishing *spot = &places[Random(map->fishing)];
+        if (IsAnyoneNear(spot->x, spot->z, FISHING_SPREAD))
+            continue;
+        int first = spot->water < WEST ? WEST : NORTH;
+        LivingTrainer *trainer = RollTrainer(manager, id, SCRIPT_FISH, spot->x, spot->z, first + spot->side);
+        trainer->state[WATER_DIR] = spot->water;
+        trainer->phase = HITS_PER_DROP;
+        return;
+    }
+}
+
 // Fill a map's empty records with four or three searchers and one duel, or with
-// two searchers and two duels, plus one or two headbutters. Leave out those that
-// the map has no place for.
+// two searchers and two duels, plus one or two headbutters. At the water, one
+// or two people fish, with fewer searchers. Leave out those that the map has no
+// place for.
 static void RollRegulars(void *manager, int slot)
 {
     const LivingTrainerMap *map = &sMaps[slot];
     int first = FIRST_REGULAR + slot * LIVING_TRAINERS_MAX;
     int areas = map->grassAreas + map->duelAreasEast + map->duelAreasSouth;
-    if (!areas && !map->trees)
+    if (!areas && !map->trees && !map->fishing)
         return;
     LivingTrainerArea *grass = AllocAndReadFromNarcMemberByIdPair(ARC_CODE_ADDONS, CODE_ADDON_LIVING_TRAINER_PLACES,
-        HEAPID_DEFAULT, PlacesOffset(map->mapId) + map->places, areas * sizeof(LivingTrainerArea) + map->trees * sizeof(LivingTrainerTree));
+        HEAPID_DEFAULT, PlacesOffset(map->mapId) + map->places, areas * sizeof(LivingTrainerArea)
+            + map->trees * sizeof(LivingTrainerTree) + map->fishing * sizeof(LivingTrainerFishing));
     if (!grass)
         return;
     int mix = Random(3);
     int searchers = 4 - mix, duels = mix == 2 ? 2 : 1, headbutters = 1 + Random(2);
+    int fishers = map->fishing ? 1 + Random(2) : 0;
     for (int id = first; id < first + LIVING_TRAINERS_MAX; id++) {
         // A continued game can already have some.
         int script = Record(id)->script;
@@ -548,6 +613,8 @@ static void RollRegulars(void *manager, int slot)
             duels -= (id - FIRST_REGULAR) & 1;
         else if (IsHeadbutter(script))
             headbutters--;
+        else if (IsFisher(script))
+            fishers--;
         else if (IsSearcher(script))
             searchers--;
     }
@@ -564,6 +631,9 @@ static void RollRegulars(void *manager, int slot)
         if (headbutters > 0) {
             RollHeadbutter(manager, id, (LivingTrainerTree *)(grass + areas));
             headbutters--;
+        } else if (fishers > 0) {
+            RollFisher(manager, id, (LivingTrainerFishing *)((LivingTrainerTree *)(grass + areas) + map->trees));
+            fishers--;
         } else if (searchers > 0) {
             RollSearcher(manager, id, grass);
             searchers--;
@@ -834,9 +904,10 @@ static void Nudge(LocalMapObject *mon, int dir, int pixels)
 }
 
 // Draw a Pokemon in the air, as it is this many frames before it lands.
-static void Raise(LocalMapObject *mon, int frames)
+// Lift a wild Pokemon that is still dropping out of a tree or jumping out of the water.
+static void Raise(LocalMapObject *mon, int frames, int kind)
 {
-    mon->unk88[1] = frames * frames * PIXEL / 2;
+    mon->unk88[1] = frames * (kind == WILD_WATER ? FALL_FRAMES - frames : frames) * PIXEL / 2;
 }
 
 static ObjectEvent MakeEvent(int id, int gfxId, int script, int x, int z, int facing)
@@ -909,7 +980,7 @@ static void EndBattle(LocalMapObject *obj, LocalMapObject *foe)
     obj->scriptId -= LINES;
     state[WAIT_FRAMES] = 20;
     state[LUNGE_FRAME] = 0;
-    state[PHASE_LEFT] = IsHeadbutter(Role(obj)) ? HITS_PER_DROP : 20 + (gf_rand() >> 11);
+    state[PHASE_LEFT] = WildKind(Role(obj)) != WILD_GRASS ? HITS_PER_DROP : 20 + (gf_rand() >> 11);
 }
 
 // Return the direction from a trainer to their Pokemon, or -1 if they are not
@@ -938,22 +1009,27 @@ static BOOL StartBattle(LocalMapObject *obj)
     // Wild Pokemon are rolled for the player's map.
     if (obj->unkC != (int)Runner_GetFieldSystem(obj)->location->mapId)
         return FALSE;
-    BOOL headbutt = IsHeadbutter(Role(obj));
+    int kind = WildKind(Role(obj));
     int dir = FindPartner(obj, mon);
     if (dir < 0)
         return FALSE;
+    if (kind == WILD_WATER)
+        dir = state[WATER_DIR] & 3;
     int x = mon->xCurr + sDX[dir], z = mon->yCurr + sDZ[dir];
-    if ((!headbutt && GetMetatileBehaviorAt(Runner_GetFieldSystem(obj), x, z) != TILE_GRASS)
-        || Runner_CheckStep(mon, dir) || !HasRoom(manager, 0, 1))
+    // In the water, only others can be in the way.
+    if ((kind == WILD_GRASS && GetMetatileBehaviorAt(Runner_GetFieldSystem(obj), x, z) != TILE_GRASS)
+        || (Runner_CheckStep(mon, dir) & (kind == WILD_WATER ? 4 : ~0)) || !HasRoom(manager, 0, 1))
         return FALSE;
     ObjectEvent event = MakeEvent(wildId, 0, 0, x, z, dir ^ 1);
-    if (!RollWild(Runner_GetFieldSystem(obj), &event, headbutt))
+    // Trainers with more Badges have a better rod.
+    int badges = (obj->param[1] >> TAG_BADGES) & 31;
+    if (!RollWild(Runner_GetFieldSystem(obj), &event, kind, (badges >= 4) + (badges >= 8)))
         return FALSE;
     LocalMapObject *wild = Create(manager, &event, obj->unkC);
     if (!wild)
         return FALSE;
-    state[FALLING] = headbutt ? FALL_FRAMES : 0;
-    Raise(wild, state[FALLING]);
+    state[FALLING] = kind != WILD_GRASS ? FALL_FRAMES : 0;
+    Raise(wild, state[FALLING], kind);
     Runner_SetFacing(obj, dir);
     Runner_SetFacing(mon, dir);
     obj->scriptId += LINES;
@@ -987,7 +1063,7 @@ static void Fight(LocalMapObject *obj)
         return;
     }
     if (state[FALLING])
-        Raise(foe, --state[FALLING]);
+        Raise(foe, --state[FALLING], WildKind(Role(obj)));
     if (state[WAIT_FRAMES]) {
         state[WAIT_FRAMES]--;
         return;
@@ -1015,27 +1091,29 @@ static void Fight(LocalMapObject *obj)
     state[LUNGE_FRAME] = frame;
 }
 
-// Have the Pokemon ram the tree. A wild one drops out every other time.
-static void Headbutt(LocalMapObject *obj)
+// Have the Pokemon ram the tree, or the trainer hold on to a tugging rod. A wild
+// one appears every other time.
+static void LureWild(LocalMapObject *obj)
 {
     u8 *state = obj->unkD8;
     LocalMapObject *mon = Partner(obj);
     int dir = mon ? FindPartner(obj, mon) : -1;
     if (dir < 0)
         return;
-    int frame = state[LUNGE_FRAME], tree = state[TREE_DIR] & 3;
+    BOOL fishing = IsFisher(Role(obj));
+    int frame = state[LUNGE_FRAME], target = state[TREE_DIR] & 3;
     if (!frame) {
         // They may have turned for a battle or to talk to the player.
-        Runner_SetFacing(obj, dir);
-        Runner_SetFacing(mon, tree);
+        Runner_SetFacing(obj, fishing ? target : dir);
+        Runner_SetFacing(mon, target);
     }
-    Nudge(mon, tree, sHeadbutt[frame]);
+    Nudge(fishing ? obj : mon, target, (fishing ? sTug : sHeadbutt)[frame]);
     if (++frame < (int)NELEMS(sHeadbutt)) {
         state[LUNGE_FRAME] = frame;
         return;
     }
     state[LUNGE_FRAME] = 0;
-    state[WAIT_FRAMES] = 40 + (gf_rand() & 31);
+    state[WAIT_FRAMES] = fishing ? 90 + (gf_rand() & 127) : 40 + (gf_rand() & 31);
     if (state[PHASE_LEFT])
         state[PHASE_LEFT]--;
     // If there is no room or the player is in the way, try after two more hits.
@@ -1113,7 +1191,8 @@ static BOOL SpawnRunner(void *manager, LocalMapObject *player, int id)
     }
     u32 mapId = sMaps[line / OTHER_MAP].mapId;
     int facing = *start.part >> 6;
-    ObjectEvent event = MakeEvent(id, RollSprite(manager), LIVING_TRAINER_SCRIPTS + SCRIPT_RUNNER + id - FIRST_ID, start.x, start.z, facing);
+    ObjectEvent event = MakeEvent(id, sPeople[FreePerson(manager, Random(NELEMS(sPeople)))].sprite,
+        LIVING_TRAINER_SCRIPTS + SCRIPT_RUNNER + id - FIRST_ID, start.x, start.z, facing);
     event.param[1] = RollTag();
     LocalMapObject *runner = Create(manager, &event, mapId);
     if (!runner)
@@ -1194,6 +1273,12 @@ static void RemoveEveryone(void *manager, int slot)
     }
 }
 
+// From a trainer's Pokemon to their wild opponent. Everyone else is in a row.
+static int WildDirection(const LivingTrainer *trainer)
+{
+    return IsFisher(trainer->script) ? trainer->state[WATER_DIR] & 3 : trainer->behind;
+}
+
 // Give a trainer or a pair of duelists their map objects back, as they were.
 // While the screen is still black they can appear in view. The ground may not
 // be loaded yet, so then only keep clear of the player and other characters.
@@ -1204,8 +1289,13 @@ static BOOL ShowIfNear(void *manager, LocalMapObject *player, int id, BOOL arriv
     for (int i = id; i < id + count; i++) {
         const LivingTrainer *trainer = Record(i);
         wild += trainer->wild != 0;
+        int x = trainer->x, z = trainer->z;
         for (int j = 0; j < (trainer->wild ? 3 : 2); j++) {
-            int x = trainer->x + j * sDX[trainer->behind], z = trainer->z + j * sDZ[trainer->behind];
+            if (j) {
+                int dir = j == 1 ? trainer->behind : WildDirection(trainer);
+                x += sDX[dir];
+                z += sDZ[dir];
+            }
             if (!Within(player, x, z, NEAR, NEAR)
                 || (arriving ? Within(player, x, z, 1, 1) || IsOccupied(manager, x, z) : !CanAppear(player, x, z)))
                 return FALSE;
@@ -1218,9 +1308,10 @@ static BOOL ShowIfNear(void *manager, LocalMapObject *player, int id, BOOL arriv
         LivingTrainer *trainer = Record(i);
         BOOL battle = IsDuelist(trainer->script) || IsInWildBattle(trainer->script);
         BOOL headbutt = IsHeadbutter(trainer->script);
-        int dir = trainer->behind, dx = sDX[dir], dz = sDZ[dir];
-        // Searchers have their Pokemon behind them. The others face it.
-        int facing = battle || headbutt ? dir : dir ^ 1;
+        int dir = trainer->behind, foeDir = WildDirection(trainer);
+        int x = trainer->x + sDX[dir], z = trainer->z + sDZ[dir];
+        // Searchers have their Pokemon behind them. People fishing face the water, and the others their Pokemon.
+        int facing = battle || headbutt || IsFisher(trainer->script) ? foeDir : dir ^ 1;
         ObjectEvent event = MakeEvent(i, trainer->gfxId, LIVING_TRAINER_SCRIPTS + trainer->script,
             trainer->x, trainer->z, facing);
         event.param[1] = trainer->tag;
@@ -1233,25 +1324,24 @@ static BOOL ShowIfNear(void *manager, LocalMapObject *player, int id, BOOL arriv
         state[PHASE_LEFT] = trainer->phase;
         if (battle) {
             u16 roll = gf_rand();
-            state[FIGHT_DIR] = dir;
+            state[FIGHT_DIR] = foeDir;
             state[FOE_TURN] = roll >> 15;
             state[WAIT_FRAMES] = 20 + (roll & 15);
         }
         if (headbutt && !battle)
             facing = trainer->state[TREE_DIR] & 3;
-        event = MakeEvent(i + TRAINERS, trainer->pokemon, 0, trainer->x + dx, trainer->z + dz, facing);
+        event = MakeEvent(i + TRAINERS, trainer->pokemon, 0, x, z, facing);
         Create(manager, &event, mapId);
         if (trainer->wild) {
             event = MakeEvent(i - FIRST_REGULAR + FIRST_WILD, trainer->wild, 0,
-                trainer->x + 2 * dx, trainer->z + 2 * dz, dir ^ 1);
+                x + sDX[foeDir], z + sDZ[foeDir], foeDir ^ 1);
             Create(manager, &event, mapId);
         }
     }
     return TRUE;
 }
 
-// Whether a regular can be on their map. Searchers and headbutters need wild
-// Pokemon to find.
+// Whether a regular can be on their map. All but duelists need wild Pokemon to find.
 static BOOL CanLiveHere(int id)
 {
     LivingTrainerVisit *visit = &gLivingTrainers.maps[Slot(id)];
@@ -1263,11 +1353,14 @@ static BOOL CanLiveHere(int id)
         const struct EncounterOverlayApi *api = EncounterOverlay_Open(&owned);
         if (!api)
             return FALSE;
-        visit->encounters = ENCOUNTERS_KNOWN | (HasWildPokemon(api, visit->mapId, FALSE) ? ENCOUNTERS_GRASS : 0)
-            | (HasWildPokemon(api, visit->mapId, TRUE) ? ENCOUNTERS_HEADBUTT : 0);
+        visit->encounters = ENCOUNTERS_KNOWN;
+        for (int kind = 0; kind < WILD_KINDS; kind++) {
+            if (HasWildPokemon(api, visit->mapId, kind, 0))
+                visit->encounters |= 2 << kind;
+        }
         EncounterOverlay_Close(owned);
     }
-    return visit->encounters & (IsHeadbutter(script) ? ENCOUNTERS_HEADBUTT : ENCOUNTERS_GRASS);
+    return visit->encounters & (2 << WildKind(script));
 }
 
 // A continued game brings back the map objects but not the roster. Give regulars
@@ -1406,7 +1499,7 @@ static void AddMark(LocalMapObject *obj)
 static void FacePlayer(LocalMapObject *obj)
 {
     const LocalMapObject *player = GetMapObjectByID((void *)obj->unkB4, 0xFF);
-    if (!player || IsDuelist(Role(obj)) || IsInWildBattle(Role(obj)))
+    if (!player || IsDuelist(Role(obj)) || IsInWildBattle(Role(obj)) || IsFisher(Role(obj)))
         return;
     int dx = player->xCurr - obj->xCurr, dz = player->yCurr - obj->yCurr;
     int ax = dx < 0 ? -dx : dx, az = dz < 0 ? -dz : dz;
@@ -1439,10 +1532,8 @@ BOOL LivingTrainers_ScriptCommand(SCRIPTCONTEXT *ctx)
     } else if (obj->param[1] & TAG_BEATEN) {
         SetScriptVar(0x800C, 2);
     } else if (WantsBattle(obj)) {
-        int badges = PlayerBadges(), person = 0;
-        while (person < (int)NELEMS(sPeople) - 1 && sPeople[person].sprite != obj->gfxId)
-            person++;
-        SetScriptVar(0x8004, sPeople[person].trainer);
+        int badges = PlayerBadges();
+        SetScriptVar(0x8004, sPeople[FindPerson(obj->gfxId)].trainer);
         SetScriptVar(0x8005, badges);
         SetScriptVar(0x8006, MSG_OFFER + (badges < 2 ? badges : 2 + team % OFFERS));
         SetScriptVar(0x800C, 1);
@@ -1708,8 +1799,8 @@ void Route29Runner_Update(LocalMapObject *obj)
         state[WAIT_FRAMES]--;
         return;
     }
-    if (IsHeadbutter(Role(obj))) {
-        Headbutt(obj);
+    if (IsHeadbutter(Role(obj)) || IsFisher(Role(obj))) {
+        LureWild(obj);
         return;
     }
     if (IsSearcher(Role(obj))) {

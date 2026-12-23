@@ -114,7 +114,7 @@ def main():
     relearner = next(struct.unpack("<14HI", obj) for obj in events[1] if struct.unpack_from("<H", obj)[0] == 4)
     assert (relearner[2], relearner[6], *relearner[12:14]) == (14, 0, 5, 19)
     fossil_fan = struct.unpack("<14HI", events[1][-1])
-    assert fossil_fan[:6] == (9, 338, 15, 0, 0, 12)
+    assert fossil_fan[:6] == (9, 146, 15, 0, 0, 12)
     assert fossil_fan[12:14] == (3, 15)
     assert slot_body(current, 11) == (ROOT / "build/center_fossils.bin").read_bytes()
     assert (events[0], events[2], events[3]) == (original[0], original[2], original[3])

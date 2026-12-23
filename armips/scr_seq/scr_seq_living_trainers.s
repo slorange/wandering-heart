@@ -109,6 +109,14 @@ scrdef line_22
 scrdef line_23
 scrdef line_24
 scrdef line_25
+scrdef line_26
+scrdef line_27
+scrdef line_28
+scrdef line_29
+scrdef line_30
+scrdef line_31
+scrdef line_32
+scrdef line_33
 scrdef_end
 
 // Runners, by ID
@@ -174,6 +182,26 @@ line_24:
 battle 24, 37
 line_25:
 battle 25, 36
+
+// Fishing
+line_26:
+talk 40
+line_27:
+talk 41
+line_28:
+talk 42
+line_29:
+talk 43
+
+// The same four people battling what bit
+line_30:
+battle 44, 36
+line_31:
+battle 45, 37
+line_32:
+battle 46, 36
+line_33:
+battle 47, 37
 
 .align 4
 .close

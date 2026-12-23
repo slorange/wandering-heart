@@ -11,8 +11,12 @@
 
 // The first of their scripts, which every map shares, and how many there are.
 // They and their text have files of their own. The build writes text file 855 itself.
-enum { LIVING_TRAINER_SCRIPTS = 10600, LIVING_TRAINER_SCRIPT_COUNT = 26 };
+enum { LIVING_TRAINER_SCRIPTS = 10600, LIVING_TRAINER_SCRIPT_COUNT = 34 };
 enum { LIVING_TRAINER_SCRIPT_FILE = 965, LIVING_TRAINER_TEXT_FILE = 856 };
+
+// Everyone who can appear, in the order of sPeople in src/field/route29_runner.c, has
+// a second sprite with a fishing rod. scripts/dev/draw_fishing_sprites.py makes these.
+enum { LIVING_TRAINER_PEOPLE = 27, LIVING_TRAINER_FISHING_TAGS = 7000, LIVING_TRAINER_FISHING_GRAPHICS = 1862 };
 
 // Set in a Pokemon's sprite number when it is shiny.
 #define LIVING_TRAINER_SHINY 0x8000
@@ -59,6 +63,13 @@ typedef struct {
     u16 tree : 2; // direction from this tile to the tree
 } LivingTrainerTree;
 
+typedef struct {
+    u16 x : 15; // the trainer's tile
+    u16 side : 1; // whether their Pokemon is on the east or south side, not the west or north
+    u16 z : 14;
+    u16 water : 2; // direction from both to the water
+} LivingTrainerFishing;
+
 // A line that runners follow, from one way out of the map to another.
 typedef struct {
     u16 x : 15; // first tile
@@ -75,8 +86,8 @@ enum { LIVING_TRAINER_LINE_BYTES = 512 };
 typedef struct {
     u16 mapId;
     u16 places; // where the places start: areas of grass, duel areas going east,
-                // duel areas going south, then trees
-    u8 lineCount, grassAreas, duelAreasEast, duelAreasSouth, trees, unused;
+                // duel areas going south, trees, then places to fish
+    u8 lineCount, grassAreas, duelAreasEast, duelAreasSouth, trees, fishing;
     union {
         // Each straight part is a byte, with the direction in the top two bits
         // and the length below. Ledges count as a tile. A line ends with 0.

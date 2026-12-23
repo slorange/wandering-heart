@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Find the lines that runners follow and where other living trainers can start: patches of
-grass, clear rows for two duelists and headbutt trees with room beside them.
+grass, clear rows for two duelists, headbutt trees with room beside them and places to fish.
 
 Writes one file for all maps, which the game reads one map at a time. To add a map, add it to
 MAPS. The file starts with a bit for every map header that has a part, then the offset of each.
@@ -39,6 +39,9 @@ GRASS = 0x0002
 # Ledges, by the direction in STEPS that they can be jumped in.
 LEDGES = {0x803A: 0, 0x803B: 1, 0x8039: 2, 0x8038: 3}
 GROUND = {0x0000, 0x0400}
+# Runners stay off these, but people can stand there to fish: shallow water and sand.
+SHORE = {0x17, 0x21}
+DEEP_WATER = {0x10, 0x15}
 DOOR_TILES = {0x69, 0x6E}  # animated doors and the ways into gates
 # A trainer and their Pokemon on each side.
 ROW = 4
@@ -350,10 +353,30 @@ def find_spots(rom, header, config):
             row = [(x - dz, z - dx), (x, z), (x + dz, z + dx)]
             if (x + dx, z + dz) in trees and ground.issuperset(row) and not in_the_way(sorted(row), walkable):
                 beside_trees.append((x, z, facing))
-    return grass_areas(grass), duel_areas(rows[0], False), duel_areas(rows[1], True), beside_trees, lines
+    shore = {t for t, value in tiles.items() if value in GROUND or value < 0x8000 and value & 0xFF in SHORE}
+    shore = reachable(next(iter(sorted(walkable - grass))), shore | walkable) - grass - events
+    fishing = fishing_places(shore - path - beside(events), shore, around, tiles)
+    return grass_areas(grass), duel_areas(rows[0], False), duel_areas(rows[1], True), beside_trees, fishing, lines
 
 
-def pack_map(header, doors, grass, across, down, trees, lines):
+def fishing_places(places, walkable, around, tiles):
+    """Return where a trainer can fish with their Pokemon on one side, both facing deep water:
+    the trainer's tile, the direction of the water and whether the Pokemon is on the side with
+    the higher coordinates. What bites appears in front of the Pokemon."""
+    found = []
+    for x, z in sorted(places):
+        for facing, (dx, dz) in enumerate(STEPS):
+            for side in range(2):
+                sign = 2 * side - 1
+                partner = (x + sign * abs(dz), z + sign * abs(dx))
+                water = [(a + i * dx, b + i * dz) for a, b in ((x, z), partner) for i in (1, 2)]
+                if (partner in places and all(t in tiles and around[t] in DEEP_WATER for t in water)
+                        and not in_the_way(sorted([(x, z), partner]), walkable)):
+                    found.append((x, z, facing, side))
+    return found
+
+
+def pack_map(header, doors, grass, across, down, trees, fishing, lines):
     """Pack one map as LivingTrainerMap in include/living_trainers.h, then its places."""
     starts, parts = b"", b""
     for exit_id, line in lines:
@@ -366,9 +389,10 @@ def pack_map(header, doors, grass, across, down, trees, lines):
     body = starts + parts + bytes(len(parts) % 2)
     if len(body) > LINE_BYTES:
         raise ValueError(f"The lines of map {header} take {len(body)} bytes. LIVING_TRAINER_LINE_BYTES is {LINE_BYTES}")
-    head = struct.pack("<2H6B", header, 10 + len(body), len(lines), len(grass), len(across), len(down), len(trees), 0)
+    head = struct.pack("<2H6B", header, 10 + len(body), len(lines), len(grass), len(across), len(down), len(trees), len(fishing))
     places = b"".join(struct.pack("<2H2B", *area) for area in grass + across + down)
-    return head + body + places + b"".join(struct.pack("<2H", x, z | facing << 14) for x, z, facing in trees)
+    places += b"".join(struct.pack("<2H", x, z | facing << 14) for x, z, facing in trees)
+    return head + body + places + b"".join(struct.pack("<2H", x | side << 15, z | facing << 14) for x, z, facing, side in fishing)
 
 
 def unpack_map(data, header):
@@ -376,7 +400,7 @@ def unpack_map(data, header):
     start = struct.unpack_from("<I", data, BITS + 4 * header)[0]
     if not start:
         return None
-    _, places, count, *areas, trees, _ = struct.unpack_from("<2H6B", data, start)
+    _, places, count, *areas, trees, fishing = struct.unpack_from("<2H6B", data, start)
     lines = []
     for i in range(count):
         x, z, part = struct.unpack_from("<3H", data, start + 10 + 6 * i)
@@ -392,7 +416,9 @@ def unpack_map(data, header):
         found.append([struct.unpack_from("<2H2B", data, at + 6 * i) for i in range(number)])
         at += 6 * number
     beside_trees = [(x, z & 0x3FFF, z >> 14) for x, z in struct.iter_unpack("<2H", data[at:at + 4 * trees])]
-    return *found, beside_trees, lines
+    at += 4 * trees
+    beside_water = [(x & 0x7FFF, z & 0x3FFF, z >> 14, x >> 15) for x, z in struct.iter_unpack("<2H", data[at:at + 4 * fishing])]
+    return *found, beside_trees, beside_water, lines
 
 
 def check_events(directory):
@@ -403,9 +429,12 @@ def check_events(directory):
 
 
 def check_map(header, events):
-    grass, across, down, trees, lines = unpack_map(OUT.read_bytes(), header)
+    grass, across, down, trees, fishing, lines = unpack_map(OUT.read_bytes(), header)
     areas = [area_tiles(area) for area in grass + across + down]
     areas += [area_tiles((x - 1, z, 3, 1) if facing < 2 else (x, z - 1, 1, 3)) for x, z, facing in trees]
+    # The trainer and their Pokemon, and the water in front of both.
+    areas += [area_tiles((x - (STEPS[facing][0] < 0), z - 1 + side, 2, 2) if facing >= 2
+                         else (x - 1 + side, z - (STEPS[facing][1] < 0), 2, 2)) for x, z, facing, side in fishing]
     # Lines may end at a door, which is a warp.
     for area in areas + [set(line[1:-1]) for _, line in lines]:
         blocked = area & event_tiles(events)
@@ -423,9 +452,9 @@ def main():
         bits |= 1 << header
         index[header] = BITS + 4 * MAP_HEADERS + len(maps)
         maps += pack_map(header, door_tiles(config), *spots)
-        grass, across, down, trees, lines = spots
+        grass, across, down, trees, fishing, lines = spots
         print(f"living trainer places, map {header}: {len(grass)} grass areas, {len(across)} + {len(down)} duel areas, "
-              f"{len(trees)} places beside trees, runner lines of {[len(line) - 1 for _, line in lines]} steps")
+              f"{len(trees)} places beside trees, {len(fishing)} to fish, runner lines of {[len(line) - 1 for _, line in lines]} steps")
     OUT.parent.mkdir(parents=True, exist_ok=True)
     # The game always reads a whole LivingTrainerMap, so leave room after the last one.
     OUT.write_bytes(bits.to_bytes(BITS, "little") + struct.pack(f"<{MAP_HEADERS}I", *index) + maps + bytes(10 + LINE_BYTES))

@@ -52,7 +52,7 @@ def patch_events(path):
     assert all(struct.unpack_from('<H', obj)[0] != 9 for obj in objects)
     assert all(struct.unpack_from('<HH', obj, 24) != (3, 15) for obj in objects)
     fossil_fan = bytearray(pack_object(9, 12, 1, 3, 15))
-    struct.pack_into('<H', fossil_fan, 2, 338)  # SPRITE_GSASSISTANTM, used by Super Nerds such as Sam.
+    struct.pack_into('<H', fossil_fan, 2, 146)  # SPRITE_GSBOY1, the Schoolboy with glasses.
     objects.append(bytes(fossil_fan))
     write_events(path,bg,objects,warps,coords)
 
