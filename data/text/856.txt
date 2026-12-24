@@ -46,3 +46,26 @@ A bite! I got a bite!\rI’d almost forgotten what\nto do next!
 It’s bigger than I thought!\nMuch bigger!
 Whoa! It jumped right out\nat us!
 Forget dinner. I think it wants\nto eat us!
+I love meeting new Pokémon!\rWant to trade? Tell me which\none you’d like!
+I’ve caught more Pokémon than\nI can look after.\rWould you like to trade for one?
+Psst! Over here!\nAre you up for a trade?\rTake a look at what I’ve got!
+A traded Pokémon carries a bit\nof its Trainer’s journey with it.\rDo you see one you’d like?
+{STRVAR_1 0, 0, 0}
+{STRVAR_1 0, 1, 0}
+{STRVAR_1 0, 2, 0}
+{STRVAR_1 0, 3, 0}
+{STRVAR_1 0, 4, 0}
+{STRVAR_1 0, 5, 0}
+Never mind
+For my {STRVAR_1 0, 6, 0},\nI’d like a certain Pokémon:\r{STRVAR_1 0, 0, 0}.\rIts evolutions are fine, too.\nDo you have one to trade?
+For my {STRVAR_1 0, 6, 0},\nI’d like one of these:\r{STRVAR_1 0, 0, 0}\nor {STRVAR_1 0, 1, 0}.\rTheir evolutions are fine, too.\nDo you have one to trade?
+For my {STRVAR_1 0, 6, 0},\nI’d like one of these:\r{STRVAR_1 0, 0, 0}, {STRVAR_1 0, 1, 0}\nor {STRVAR_1 0, 2, 0}.\rTheir evolutions are fine, too.\nDo you have one to trade?
+For my {STRVAR_1 0, 6, 0},\nI’d like one of these:\r{STRVAR_1 0, 0, 0}, {STRVAR_1 0, 1, 0},\n{STRVAR_1 0, 2, 0} or {STRVAR_1 0, 3, 0}.\rTheir evolutions are fine, too.\nDo you have one to trade?
+For my {STRVAR_1 0, 6, 0},\nI’d like one of these:\r{STRVAR_1 0, 0, 0}, {STRVAR_1 0, 1, 0},\n{STRVAR_1 0, 2, 0}, {STRVAR_1 0, 3, 0}\ror {STRVAR_1 0, 4, 0}.\rTheir evolutions are fine, too.\nDo you have one to trade?
+For my {STRVAR_1 0, 6, 0},\nI’d like one of these:\r{STRVAR_1 0, 0, 0}, {STRVAR_1 0, 1, 0},\n{STRVAR_1 0, 2, 0}, {STRVAR_1 0, 3, 0},\r{STRVAR_1 0, 4, 0} or {STRVAR_1 0, 5, 0}.\rTheir evolutions are fine, too.\nDo you have one to trade?
+So that’s my {STRVAR_1 0, 6, 0}\nfor your {STRVAR_1 0, 7, 0}. Deal?
+No problem. I’ll be here\nif you change your mind!
+Oh, that isn’t one of the\nPokémon I’m looking for.
+It’s holding Mail!\nYou should take that back first.
+It’s a deal! Thank you!\rPlease take good care of it!
+Thanks again for the trade!\rWe’re getting along great already!

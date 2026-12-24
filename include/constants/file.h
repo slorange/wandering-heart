@@ -12,6 +12,7 @@
 #define ARC_ITEM_GFX_DATA      18
 #define ARC_POKEICON           20
 #define ARC_MSG_DATA           27
+#define MSG_DATA_TRAINER_NAMES 729
 #define ARC_CODE_ADDONS        28
 #define ARC_BATTLE_PARTICLES   29
 #define ARC_BATTLE_EFF_SEQ     30

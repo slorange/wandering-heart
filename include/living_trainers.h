@@ -11,8 +11,19 @@
 
 // The first of their scripts, which every map shares, and how many there are.
 // They and their text have files of their own. The build writes text file 855 itself.
-enum { LIVING_TRAINER_SCRIPTS = 10600, LIVING_TRAINER_SCRIPT_COUNT = 34 };
+enum { LIVING_TRAINER_SCRIPTS = 10600, LIVING_TRAINER_SCRIPT_COUNT = 38 };
 enum { LIVING_TRAINER_SCRIPT_FILE = 965, LIVING_TRAINER_TEXT_FILE = 856 };
+
+// What script command living_trainer does. Keep in step with scriptmacros.s.
+enum {
+    LIVING_TRAINER_TALK,
+    LIVING_TRAINER_BATTLE,
+    LIVING_TRAINER_BEATEN,
+    LIVING_TRAINER_OFFERS,
+    LIVING_TRAINER_WANTS,
+    LIVING_TRAINER_CHECK,
+    LIVING_TRAINER_EXCHANGE,
+};
 
 // Everyone who can appear, in the order of sPeople in src/field/route29_runner.c, has
 // a second sprite with a fishing rod. scripts/dev/draw_fishing_sprites.py makes these.

@@ -161,9 +161,8 @@ The living trainers themselves are in [World-9](DESIGN-WORLD.md#world-9-living-t
 
 ## Trainer interactions
 
-Trainers offer flavour dialogue and [battles](DESIGN-WORLD.md#talking-and-battles) so far. Generate the interaction separately from the trainer’s identity and activity. A cyclist could sell items, a fisher could propose a trade and a trainer searching the grass could offer a battle. Offers stay the same for as long as the trainer does.
+Trainers offer flavour dialogue, [battles](DESIGN-WORLD.md#talking-and-battles) and [trades](DESIGN-WORLD.md#trades) so far. Only traders who stand still offer trades. Later, generate the interaction separately from the trainer’s identity and activity. A cyclist could sell items, a fisher could propose a trade and a trainer searching the grass could offer a battle. Offers stay the same for as long as the trainer does.
 
-- **Pokémon trade.** Roll the wanted and offered lists independently, initially trying 1–6 species per list. The player can exchange any one wanted Pokémon for any one offered Pokémon. The lists stay fixed for the visit.
 - **Buy or sell items.** A trainer may buy selected items from the player or sell selected stock. Use the midpoint between what a Mart charges and what it pays the player for that item, in either direction. For example, an item costing ₽2,000 with a ₽1,000 resale value changes hands for ₽1,500. Use actual shop prices, including purchase-only overrides. Rare TMs and held items are possible stock (see [Items-2](DESIGN-ITEMS.md#items-2-tms) and [Items-4](DESIGN-ITEMS.md#items-4-shops)).
 - **Local knowledge.** Describe a Pokémon they are looking for in grass, in trees, while fishing or while surfing. Use that save’s [generated ecology](DESIGN-WILDS.md#wilds-6-per-save-wild-ecology-shuffle).
 - **Conversation.** Talk about a Gym they are struggling with, a strategy that worked or a general travel tip.
@@ -172,10 +171,12 @@ Once [Location Discovery](#location-discovery) is available, trainers could requ
 
 ### Wishlist
 
-Let the player keep a short list of Pokémon and items they want. Trainers who offer something on it get an exclamation mark, like those who offer a battle.
+Let the player keep a short list of Pokémon families and items they want. Trainers who offer something on it get an exclamation mark. It looks different from the one for battles, so that the player can tell them apart from a distance. Until then, every trader has the battle mark. Entries for items depend on item sales.
 
-- **Mark.** Decide whether offers share the battle mark or get their own, so that the player can tell them apart from a distance.
-- **Choosing entries.** Add Pokémon from the Pokédex. Items need another place, because the Bag only lists what the player already has. Decide whether a wish covers one species or its whole family.
+- **Odds.** Every family and item is equally likely, whether or not it is on the list. Review this after playtesting.
+- **Trades.** The mark shows whenever a trainer offers something on the list, even if the player has nothing they want in return.
+- **Pokémon.** Entries cover the whole family. Add them from the Pokédex.
+- **Items.** Choose from a curated list of items worth wanting.
 
 ---
 

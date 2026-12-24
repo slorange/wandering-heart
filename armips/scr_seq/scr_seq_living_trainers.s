@@ -9,6 +9,15 @@ MSG_ACCEPTED equ 32
 MSG_DECLINED equ 33
 MSG_WON equ 34
 MSG_BEATEN equ 35
+MSG_NAME equ 52
+MSG_CANCEL equ 58
+// What a trader wants starts at MSG_WANTS in src/field/route29_runner.c.
+MSG_CONFIRM equ 65
+MSG_NO_TRADE equ 66
+MSG_NOT_WANTED equ 67
+MSG_MAIL equ 68
+MSG_TRADED equ 69
+MSG_TRADE_DONE equ 70
 
 // One script for each line of dialogue. The script number is stored with the
 // trainer, so the line belongs to them. Keep the order in step with the SCRIPT_
@@ -81,6 +90,18 @@ finish:
     end
 .endmacro
 
+// The rest is the same for all traders.
+.macro trade,message
+    setvar VAR_SPECIAL_x8006, message
+    goto trade_talk
+.endmacro
+
+.macro trade_option,number
+    menu_item_add MSG_NAME + number, 255, number
+    compare VAR_SPECIAL_x8008, number + 1
+    goto_if_eq trade_options_done
+.endmacro
+
 .create "build/a012/2_965", 0
 
 scrdef line_0
@@ -117,6 +138,10 @@ scrdef line_30
 scrdef line_31
 scrdef line_32
 scrdef line_33
+scrdef line_34
+scrdef line_35
+scrdef line_36
+scrdef line_37
 scrdef_end
 
 // Runners, by ID
@@ -202,6 +227,102 @@ line_32:
 battle 46, 36
 line_33:
 battle 47, 37
+
+// Offering a trade
+line_34:
+trade 48
+line_35:
+trade 49
+line_36:
+trade 50
+line_37:
+trade 51
+
+trade_talk:
+    play_se SEQ_SE_DP_SELECT
+    lockall
+    living_trainer LIVING_TRAINER_OFFERS
+    compare VAR_SPECIAL_RESULT, 2
+    goto_if_eq trade_done
+    npc_msg_var VAR_SPECIAL_x8006
+    call trade_names
+    touchscreen_menu_hide
+    menu_init 1, 1, 0, 1, VAR_SPECIAL_x8007
+    trade_option 0
+    trade_option 1
+    trade_option 2
+    trade_option 3
+    trade_option 4
+    trade_option 5
+trade_options_done:
+    menu_item_add MSG_CANCEL, 255, 6
+    menu_exec
+    touchscreen_menu_show
+    // B gives a high number.
+    compare VAR_SPECIAL_x8007, 5
+    goto_if_gt trade_declined
+    living_trainer LIVING_TRAINER_WANTS
+    call trade_names
+    buffer_species_name 6, VAR_SPECIAL_x8008, 0, 0
+    npc_msg_var VAR_SPECIAL_x8006
+    yesno VAR_SPECIAL_RESULT
+    compare VAR_SPECIAL_RESULT, 1
+    goto_if_eq trade_declined
+    closemsg
+    fade_screen 6, 1, 0, RGB_BLACK
+    wait_fade
+    party_select_ui
+    get_party_selection VAR_SPECIAL_x8009
+    scrcmd_150 // RestoreOverworld
+    fade_screen 6, 1, 1, RGB_BLACK
+    wait_fade
+    lockall
+    compare VAR_SPECIAL_x8009, 255
+    goto_if_eq trade_declined
+    living_trainer LIVING_TRAINER_CHECK
+    compare VAR_SPECIAL_RESULT, 0
+    goto_if_eq trade_not_wanted
+    compare VAR_SPECIAL_RESULT, 2
+    goto_if_eq trade_mail
+    buffer_mon_species_name 7, VAR_SPECIAL_x8009
+    npc_msg MSG_CONFIRM
+    yesno VAR_SPECIAL_RESULT
+    compare VAR_SPECIAL_RESULT, 1
+    goto_if_eq trade_declined
+    closemsg
+    load_npc_trade 0
+    living_trainer LIVING_TRAINER_EXCHANGE
+    npc_trade_exec VAR_SPECIAL_x8009
+    npc_trade_end
+    lockall
+    living_trainer LIVING_TRAINER_BEATEN
+    npc_msg MSG_TRADED
+    goto trade_finish
+trade_done:
+    npc_msg MSG_TRADE_DONE
+    goto trade_finish
+trade_not_wanted:
+    npc_msg MSG_NOT_WANTED
+    goto trade_finish
+trade_mail:
+    npc_msg MSG_MAIL
+    goto trade_finish
+trade_declined:
+    npc_msg MSG_NO_TRADE
+trade_finish:
+    wait_button_or_walk_away
+    closemsg
+    releaseall
+    end
+
+trade_names:
+    buffer_species_name 0, VAR_SPECIAL_x8000, 0, 0
+    buffer_species_name 1, VAR_SPECIAL_x8001, 0, 0
+    buffer_species_name 2, VAR_SPECIAL_x8002, 0, 0
+    buffer_species_name 3, VAR_SPECIAL_x8003, 0, 0
+    buffer_species_name 4, VAR_SPECIAL_x8004, 0, 0
+    buffer_species_name 5, VAR_SPECIAL_x8005, 0, 0
+    return
 
 .align 4
 .close

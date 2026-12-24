@@ -3,6 +3,7 @@
 
 #include "message.h"
 #include "pokemon.h"
+#include "save.h"
 
 typedef enum NpcTradeNum {
     NPC_TRADE_ROCKY_ONIX,
@@ -19,6 +20,8 @@ typedef enum NpcTradeNum {
     NPC_TRADE_HORNLETTE_RHYHORN,
     NPC_TRADE_IRON_BELDUM,
     NPC_TRADE_MAX,
+    // A trade with a living trainer, made up by src/field/route29_runner.c.
+    NPC_TRADE_LIVING_TRAINER,
 } NpcTradeNum;
 
 // Used to index into NARC_msg_msg_0200_bin
@@ -45,8 +48,20 @@ typedef struct NPCTrade {
     s32 sheen;
     s32 language;
     s32 ask_species;
-    s32 unk_50;
+    union {
+        s32 unk_50;
+        struct PlayerProfile *profile; // the trainer, only for NPC_TRADE_LIVING_TRAINER
+    };
 } NPCTrade; // size=0x54
+
+// What load_npc_trade prepares, in SCRIPTENV_GENERIC_WORK_PTR.
+typedef struct NPCTradeWork {
+    NPCTrade *trade;
+    struct PartyPokemon *mon;
+    struct PlayerProfile *profile;
+    u32 tradeno;
+    u32 heapId;
+} NPCTradeWork;
 
 void LONG_CALL _CreateTradeMon(struct PartyPokemon *mon, struct NPCTrade *trade_dat, u32 level, u32 tradeno, u32 mapno, u32 met_level_strat, u32 heapId);
 

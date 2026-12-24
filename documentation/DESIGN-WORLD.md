@@ -418,11 +418,18 @@ Each map uses the activities it has room for.
 | **Battling each other** | Two trainers stand with their Pokémon between them. | Implemented |
 | **Headbutting trees** | Their Pokémon rams a tree. Every second hit brings down a wild Pokémon to battle. | Implemented |
 | **Fishing** | Stand at the water beside their Pokémon until something bites, then battle it. Trainers with more Badges have a better rod. | Implemented |
+| **Offering a trade** | Stand still with their Pokémon and an exclamation mark. | Implemented |
 | **Surfing** | Travel across water on a Pokémon. | Planned |
 
 ## Talking and battles
 
 Every trainer has something to say and can be talked to from a few tiles away. Those with as many Badges as the player have an exclamation mark over their head and offer a battle, which the player can decline. Matching counts are more common than others. Trainers already in a battle keep their mark but say they are busy. Each trainer can be beaten once.
+
+## Trades
+
+Each map usually has one or two traders. They offer 1–6 Pokémon and want any one of 1–6 others in return. The player chooses one from the first list and can give any member of a wanted family, at any stage. Every family is equally likely, except those with Legendary or Mythical Pokémon or Unown.
+
+The player receives the first stage of the chosen family, at the level of the Pokémon they gave. It has random IVs and the trainer’s name as its original Trainer. The player keeps the item that their Pokémon held. Eggs and Pokémon that hold Mail cannot be traded. A trader’s lists stay the same for as long as the trainer does, and each trader makes one trade.
 
 ## Rollout rules
 

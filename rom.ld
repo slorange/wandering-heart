@@ -414,6 +414,7 @@ GF_RTC_GetTimeOfDayWildParamByHour = 0x0201485C | 1;
 /* map object funcs */
 GetMapObjectByID = 0x0205EE60 | 1;
 Runner_SetFacing = 0x0205F2BC | 1;
+Species_GetFirstStage = 0x0207123C | 1;
 Runner_GetFieldSystem = 0x0205F52C | 1;
 FieldEffects_Init = 0x021F1390 | 1;
 FieldEffect_GetParams = 0x02068D98 | 1;

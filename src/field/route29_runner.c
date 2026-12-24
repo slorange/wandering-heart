@@ -5,8 +5,11 @@
 #include "constants/wandering_dex.h"
 #include "living_trainers.h"
 #include "map_events_internal.h"
+#include "npc_trade.h"
 #include "trainer_species.h"
 
+// The first stage of a species, including babies. Also used for eggs.
+u16 LONG_CALL Species_GetFirstStage(u16 species);
 void LONG_CALL Runner_SetFacing(LocalMapObject *obj, int direction);
 u32 LONG_CALL Runner_CheckStep(LocalMapObject *obj, int direction);
 u32 LONG_CALL Runner_CheckTile(LocalMapObject *obj, int x, int height, int z, int direction);
@@ -99,9 +102,13 @@ enum { TREE_DIR = AIM, HITS_PER_DROP = 2, FALL_FRAMES = 10 };
 // one is jumping out of it.
 enum { WATER_DIR = TREE_DIR };
 
+// Traders stand still. Their first four state bytes are a number that everything
+// about their trade follows from. Each list has up to this many Pokemon.
+enum { TRADE_LIST = 6 };
+
 // The script a trainer runs when talked to, counted from LIVING_TRAINER_SCRIPTS
 // (see Role). Each is one line of dialogue, and
-// the range it is in says what the trainer is doing. All but duelists and runners
+// the range it is in says what the trainer is doing. All but duelists, traders and runners
 // switch to the line LINES further on for a wild battle. Keep these in step
 // with scr_seq_living_trainers.s.
 enum {
@@ -114,20 +121,23 @@ enum {
     SCRIPT_HEADBUTT_BATTLE = SCRIPT_HEADBUTT + LINES,
     SCRIPT_FISH = SCRIPT_HEADBUTT_BATTLE + LINES,
     SCRIPT_FISH_BATTLE = SCRIPT_FISH + LINES,
-    SCRIPT_END = SCRIPT_FISH_BATTLE + LINES,
+    SCRIPT_TRADE = SCRIPT_FISH_BATTLE + LINES,
+    SCRIPT_END = SCRIPT_TRADE + LINES,
 };
 _Static_assert(SCRIPT_END == LIVING_TRAINER_SCRIPT_COUNT, "must match the script file");
 
 // Saved with every character, in the lowest bits of param[1]. Raise it after
 // changing the IDs or scripts. A continued game then replaces characters from an
 // older version. For trainers, the rest of param[1] holds their Badge count,
-// whether the player beat them and which team they have. Leave the top bit clear.
+// whether the player beat them or traded with them, and which team they have. Leave the top bit clear.
 enum { LAYOUT = 5, TAG_LAYOUT = 7, TAG_BADGES = 3, TAG_BEATEN = 1 << 8, TAG_TEAM = 9, TEAMS = 64 };
 enum { MAX_BADGES = 16, MATCH_ODDS = 4 };
 
 // The first lines that offer a battle: with no Badges, one Badge, then OFFERS
 // lines for more.
 enum { MSG_OFFER = 26, OFFERS = 4 };
+// The first line that says what a trader wants, for one Pokemon. More follow.
+enum { MSG_WANTS = 59 };
 
 // Nobody is in the map's event list. ManageTrainers creates everyone near the
 // player. Runners are only passing through. The regulars, who are everyone else,
@@ -150,8 +160,8 @@ enum {
 _Static_assert(SCRIPT_RUNNER + RUNNERS == SCRIPT_SEARCH, "each runner needs a line");
 
 // Duelists and headbutters keep this far from each other, on one axis.
-// People fishing may stand closer to others, because shores are short.
-enum { SPREAD = 12, FISHING_SPREAD = 6 };
+// People fishing may stand closer to others, because shores are short, and so may traders.
+enum { SPREAD = 12, CLOSE_SPREAD = 6 };
 
 // Character graphics slots to use at most, out of 29. Harvesting an Apricorn
 // tree needs two more.
@@ -243,13 +253,18 @@ static BOOL IsHeadbutter(int script)
 
 static BOOL IsFisher(int script)
 {
-    return script >= SCRIPT_FISH;
+    return script >= SCRIPT_FISH && script < SCRIPT_TRADE;
+}
+
+static BOOL IsTrader(int script)
+{
+    return script >= SCRIPT_TRADE;
 }
 
 static BOOL IsInWildBattle(int script)
 {
     return (script >= SCRIPT_SEARCH_BATTLE && script < SCRIPT_DUEL)
-        || (script >= SCRIPT_HEADBUTT_BATTLE && script < SCRIPT_FISH) || script >= SCRIPT_FISH_BATTLE;
+        || (script >= SCRIPT_HEADBUTT_BATTLE && script < SCRIPT_FISH) || (script >= SCRIPT_FISH_BATTLE && script < SCRIPT_TRADE);
 }
 
 static int WildKind(int script)
@@ -577,7 +592,7 @@ static void RollFisher(void *manager, int id, const LivingTrainerFishing *places
     const LivingTrainerMap *map = &sMaps[Slot(id)];
     for (int tries = 0; tries < 16; tries++) {
         const LivingTrainerFishing *spot = &places[Random(map->fishing)];
-        if (IsAnyoneNear(spot->x, spot->z, FISHING_SPREAD))
+        if (IsAnyoneNear(spot->x, spot->z, CLOSE_SPREAD))
             continue;
         int first = spot->water < WEST ? WEST : NORTH;
         LivingTrainer *trainer = RollTrainer(manager, id, SCRIPT_FISH, spot->x, spot->z, first + spot->side);
@@ -587,9 +602,30 @@ static void RollFisher(void *manager, int id, const LivingTrainerFishing *places
     }
 }
 
+// Place a trader anywhere that has room for a duel. Their Pokemon is beside or behind them.
+static void RollTrader(void *manager, int id, const LivingTrainerArea *areas)
+{
+    const LivingTrainerMap *map = &sMaps[Slot(id)];
+    int count = map->duelAreasEast + map->duelAreasSouth;
+    for (int tries = 0; count && tries < 16; tries++) {
+        int area = Random(count);
+        int x, z, dir = PickRow(&areas[area], area >= map->duelAreasEast, &x, &z);
+        if (IsAnyoneNear(x, z, CLOSE_SPREAD))
+            continue;
+        if (dir == SOUTH) {
+            z++;
+            dir = NORTH;
+        }
+        LivingTrainer *trainer = RollTrainer(manager, id, SCRIPT_TRADE, x, z, dir);
+        for (int i = 0; i < (int)NELEMS(trainer->state); i++)
+            trainer->state[i] = gf_rand();
+        return;
+    }
+}
+
 // Fill a map's empty records with four or three searchers and one duel, or with
-// two searchers and two duels, plus one or two headbutters. At the water, one
-// or two people fish, with fewer searchers. Leave out those that the map has no
+// two searchers and two duels, plus one or two headbutters and one
+// or two traders. At the water, one or two people fish, with fewer searchers. Leave out those that the map has no
 // place for.
 static void RollRegulars(void *manager, int slot)
 {
@@ -606,6 +642,8 @@ static void RollRegulars(void *manager, int slot)
     int mix = Random(3);
     int searchers = 4 - mix, duels = mix == 2 ? 2 : 1, headbutters = 1 + Random(2);
     int fishers = map->fishing ? 1 + Random(2) : 0;
+    // With two duels, leave room for a searcher.
+    int traders = mix == 2 ? 1 : 1 + Random(2);
     for (int id = first; id < first + LIVING_TRAINERS_MAX; id++) {
         // A continued game can already have some.
         int script = Record(id)->script;
@@ -615,6 +653,8 @@ static void RollRegulars(void *manager, int slot)
             headbutters--;
         else if (IsFisher(script))
             fishers--;
+        else if (IsTrader(script))
+            traders--;
         else if (IsSearcher(script))
             searchers--;
     }
@@ -628,9 +668,13 @@ static void RollRegulars(void *manager, int slot)
     for (int id = first; id < first + LIVING_TRAINERS_MAX; id++) {
         if (Record(id)->gfxId)
             continue;
-        if (headbutters > 0) {
+        // One of each first, in case there is no room for everyone.
+        if (headbutters > 0 && headbutters >= traders && headbutters >= fishers) {
             RollHeadbutter(manager, id, (LivingTrainerTree *)(grass + areas));
             headbutters--;
+        } else if (traders > 0 && traders >= fishers) {
+            RollTrader(manager, id, grass + map->grassAreas);
+            traders--;
         } else if (fishers > 0) {
             RollFisher(manager, id, (LivingTrainerFishing *)((LivingTrainerTree *)(grass + areas) + map->trees));
             fishers--;
@@ -1310,8 +1354,10 @@ static BOOL ShowIfNear(void *manager, LocalMapObject *player, int id, BOOL arriv
         BOOL headbutt = IsHeadbutter(trainer->script);
         int dir = trainer->behind, foeDir = WildDirection(trainer);
         int x = trainer->x + sDX[dir], z = trainer->z + sDZ[dir];
-        // Searchers have their Pokemon behind them. People fishing face the water, and the others their Pokemon.
-        int facing = battle || headbutt || IsFisher(trainer->script) ? foeDir : dir ^ 1;
+        // Searchers have their Pokemon behind them. People fishing face the water, and the others
+        // their Pokemon. Traders face the camera.
+        int facing = IsTrader(trainer->script) ? SOUTH
+            : battle || headbutt || IsFisher(trainer->script) ? foeDir : dir ^ 1;
         ObjectEvent event = MakeEvent(i, trainer->gfxId, LIVING_TRAINER_SCRIPTS + trainer->script,
             trainer->x, trainer->z, facing);
         event.param[1] = trainer->tag;
@@ -1341,12 +1387,12 @@ static BOOL ShowIfNear(void *manager, LocalMapObject *player, int id, BOOL arriv
     return TRUE;
 }
 
-// Whether a regular can be on their map. All but duelists need wild Pokemon to find.
+// Whether a regular can be on their map. All but duelists and traders need wild Pokemon to find.
 static BOOL CanLiveHere(int id)
 {
     LivingTrainerVisit *visit = &gLivingTrainers.maps[Slot(id)];
     int script = Record(id)->script;
-    if (IsDuelist(script))
+    if (IsDuelist(script) || IsTrader(script))
         return TRUE;
     if (!visit->encounters) {
         BOOL owned;
@@ -1431,12 +1477,18 @@ static u32 FindMaps(FieldSystem *fsys, const LocalMapObject *player, BOOL *near)
 // battle say so when talked to.
 static BOOL WantsBattle(const LocalMapObject *obj)
 {
-    return IsTrainer(obj) && !(obj->flags & INSIDE) && !(obj->param[1] & TAG_BEATEN)
+    return IsTrainer(obj) && !IsTrader(Role(obj)) && !(obj->flags & INSIDE) && !(obj->param[1] & TAG_BEATEN)
         && ((obj->param[1] >> TAG_BADGES) & 31) == PlayerBadges();
 }
 
+// Whether they have something to offer: a battle, or a trade that has not been made.
+static BOOL WantsMark(const LocalMapObject *obj)
+{
+    return WantsBattle(obj) || (IsTrainer(obj) && IsTrader(Role(obj)) && !(obj->param[1] & TAG_BEATEN));
+}
+
 // The exclamation mark that appears when a trainer spots the player. The game
-// removes it after a moment. This one stays for as long as they want a battle.
+// removes it after a moment. This one stays for as long as their offer does.
 typedef struct {
     int step, frames, id, mapId, unk10[11];
     LocalMapObject *obj;
@@ -1464,7 +1516,7 @@ u32 LONG_CALL Field_FindOtherScript(FieldSystem *fsys);
 static void Mark_Update(void *effect, ExclamationMark *mark)
 {
     // The native update must not run once the character is gone.
-    if (MapObject_Matches(mark->obj, mark->id, mark->mapId) && WantsBattle(mark->obj)) {
+    if (MapObject_Matches(mark->obj, mark->id, mark->mapId) && WantsMark(mark->obj)) {
         ExclamationMark_Update(effect, mark);
         return;
     }
@@ -1487,7 +1539,7 @@ static void AddMark(LocalMapObject *obj)
 
     struct FieldEffects *effects = MapObject_GetFieldEffects(obj);
     int bit = 1 << (obj->id - FIRST_ID);
-    if ((gLivingTrainers.marks & bit) || !WantsBattle(obj) || !FieldEffects_HasRoom(effects))
+    if ((gLivingTrainers.marks & bit) || !WantsMark(obj) || !FieldEffects_HasRoom(effects))
         return;
     struct { int doubleMark; void *effects, *graphics; LocalMapObject *obj; } params
         = {0, effects, FieldEffects_GetGraphics(effects, EXCLAMATION_GRAPHICS), obj};
@@ -1508,26 +1560,109 @@ static void FacePlayer(LocalMapObject *obj)
     MapObject_FaceNow(obj, sideways ? (dx < 0 ? WEST : EAST) : (dz < 0 ? NORTH : SOUTH));
 }
 
+typedef struct {
+    int offered, wanted;
+    // Both lists together, first the Pokemon on offer. Each is the first stage of another family.
+    u16 species[2 * TRADE_LIST];
+} TradeLists;
+
+// Always the same for the same trader.
+static void GetTradeLists(const LocalMapObject *obj, TradeLists *lists)
+{
+    u32 seed = *(const u32 *)obj->unkD8;
+#define NEXT(count) ((((seed = seed * 0x41C64E6D + 0x6073) >> 16) * (count)) >> 16)
+    lists->offered = 1 + NEXT(TRADE_LIST);
+    lists->wanted = 1 + NEXT(TRADE_LIST);
+    for (int i = 0; i < lists->offered + lists->wanted;) {
+        unsigned slot = NEXT(SPECIES_ARCEUS + NELEMS(sWanderingDexExtras));
+        unsigned species = slot < SPECIES_ARCEUS ? slot + 1 : sWanderingDexExtras[slot - SPECIES_ARCEUS];
+        // Only first stages count, so every family is equally likely.
+        BOOL skip = IsTrainerBannedSpecies(species) || Species_GetFirstStage(species) != species;
+        for (int j = 0; j < i; j++)
+            skip |= lists->species[j] == species;
+        if (!skip)
+            lists->species[i++] = species;
+    }
+#undef NEXT
+}
+
+// The trading half of the script command below.
+// OFFERS sets 0x8000 to 0x8005 to the Pokemon on offer and 0x8008 to how many there are.
+// The result is 2 if they already traded. For the one chosen in 0x8007, WANTS sets 0x8000
+// to 0x8005 to what they want for it, 0x8006 to the message for that many and 0x8008 to
+// the one chosen. CHECK sets the result to 1 if they take the Pokemon in party slot
+// 0x8009, or 2 if it holds Mail. EXCHANGE changes the trade that load_npc_trade
+// prepared into this one.
+static void Trade(SCRIPTCONTEXT *ctx, const LocalMapObject *obj, int action)
+{
+    FieldSystem *fsys = ctx->fsys;
+    TradeLists lists;
+    GetTradeLists(obj, &lists);
+    int choice = VarGet(fsys, 0x8007);
+    if (choice >= lists.offered)
+        choice = 0;
+    if (action == LIVING_TRAINER_OFFERS || action == LIVING_TRAINER_WANTS) {
+        BOOL wants = action == LIVING_TRAINER_WANTS;
+        int count = wants ? lists.wanted : lists.offered;
+        for (int i = 0; i < TRADE_LIST; i++)
+            SetScriptVar(0x8000 + i, i < count ? lists.species[i + (wants ? lists.offered : 0)] : SPECIES_NONE);
+        SetScriptVar(0x8008, wants ? lists.species[choice] : count);
+        if (wants)
+            SetScriptVar(0x8006, MSG_WANTS + count - 1);
+        SetScriptVar(0x800C, obj->param[1] & TAG_BEATEN ? 2 : 1);
+        return;
+    }
+    struct PartyPokemon *mon = Party_GetMonByIndex(SaveData_GetPlayerPartyPtr(SaveBlock2_get()), VarGet(fsys, 0x8009));
+    int item = GetMonData(mon, MON_DATA_HELD_ITEM, NULL);
+    if (action == LIVING_TRAINER_CHECK) {
+        int species = GetMonData(mon, MON_DATA_IS_EGG, NULL) ? SPECIES_NONE
+            : Species_GetFirstStage(GetMonData(mon, MON_DATA_SPECIES, NULL));
+        for (int i = lists.offered; i < lists.offered + lists.wanted; i++) {
+            if (lists.species[i] == species)
+                SetScriptVar(0x800C, IS_ITEM_MAIL(item) ? 2 : 1);
+        }
+        return;
+    }
+    // People in sPeople who are girls or women.
+    enum { WOMEN = 7 << 5 | 7 << 11 | 1 << 21 };
+    NPCTradeWork *work = *(NPCTradeWork **)FieldSysGetAttrAddr(fsys, SCRIPTENV_GENERIC_WORK_PTR);
+    int person = FindPerson(obj->gfxId);
+    MsgData *names = NewMsgDataFromNarc(MSGDATA_LOAD_LAZY, ARC_MSG_DATA, MSG_DATA_TRAINER_NAMES, HEAPID_WORLD);
+    String *name = NewString_ReadMsgData(names, sPeople[person].trainer);
+    CopyStringToU16Array(name, work->profile->name, NELEMS(work->profile->name));
+    String_Delete(name);
+    DestroyMsgData(names);
+    work->profile->gender = work->trade->gender = WOMEN >> person & 1;
+    work->tradeno = NPC_TRADE_LIVING_TRAINER;
+    work->trade->give_species = lists.species[choice];
+    work->trade->heldItem = item; // the player keeps the item
+    work->trade->otId = *(const u32 *)obj->unkD8;
+    work->trade->pid = gf_rand() << 16 | gf_rand();
+    work->trade->profile = work->profile;
+}
+
 // Script command living_trainer, for the trainer being talked to:
 // TALK sets the result to 1 if they want a battle or 2 if they lost one, and
 // the trainer entry, the Badge count and the offer in 0x8004 to 0x8006.
 // BATTLE picks their team and BEATEN records the player's win. TALK and BEATEN
-// turn them to the player unless they are busy.
+// turn them to the player unless they are busy. A trade also uses BEATEN. For the rest,
+// see Trade.
 BOOL LivingTrainers_ScriptCommand(SCRIPTCONTEXT *ctx)
 {
-    enum { TALK, BATTLE, BEATEN };
     int action = ScriptReadByte(ctx);
     LocalMapObject *obj = GetMapObjectByID(ctx->fsys->mapObjectMan, VarGet(ctx->fsys, 0x800D));
-    if (action == TALK)
+    if (action == LIVING_TRAINER_TALK || action == LIVING_TRAINER_CHECK)
         SetScriptVar(0x800C, 0);
     if (!obj || !IsTrainer(obj))
         return FALSE;
     int team = (obj->param[1] >> TAG_TEAM) & (TEAMS - 1);
-    if (action != BATTLE)
+    if (action <= LIVING_TRAINER_OFFERS && action != LIVING_TRAINER_BATTLE)
         FacePlayer(obj);
-    if (action == BATTLE) {
+    if (action >= LIVING_TRAINER_OFFERS) {
+        Trade(ctx, obj, action);
+    } else if (action == LIVING_TRAINER_BATTLE) {
         gLivingTrainers.team = team + 1;
-    } else if (action == BEATEN) {
+    } else if (action == LIVING_TRAINER_BEATEN) {
         obj->param[1] |= TAG_BEATEN;
     } else if (obj->param[1] & TAG_BEATEN) {
         SetScriptVar(0x800C, 2);
@@ -1777,6 +1912,9 @@ void Route29Runner_Update(LocalMapObject *obj)
         Fight(obj);
         return;
     }
+
+    if (IsTrader(Role(obj)))
+        return;
 
     u8 *state = obj->unkD8;
     if (obj->flags & MAPOBJECTFLAG_SINGLE_MOVEMENT) {
