@@ -27,6 +27,7 @@ typedef struct {
 void LONG_CALL FieldEffects_Init(FieldEffects *effects, int heapId, int sprites, int a3, int a4, int a5, int a6, int a7, int a8);
 void **LONG_CALL FieldEffect_GetParams(void *effect);
 BOOL LONG_CALL GrassRustle_NativeInit(void *effect, void *work);
+BOOL LONG_CALL TallGrassRustle_NativeInit(void *effect, void *work);
 
 // Double the native pool of 32. Living trainers and their Pokemon can use up
 // to three rustles each.
@@ -43,11 +44,19 @@ BOOL FieldEffects_HasRoom(const FieldEffects *effects)
     return sprites->used + SPARE <= sprites->max && effects->tasks->used + SPARE <= effects->tasks->max;
 }
 
+static BOOL HasRoomFor(void *effect)
+{
+    return FieldEffects_HasRoom(FieldEffect_GetParams(effect)[4]);
+}
+
 // Returning FALSE cancels the effect.
 BOOL GrassRustle_Init(void *effect, void *work)
 {
-    FieldEffects *effects = FieldEffect_GetParams(effect)[4];
-    if (!FieldEffects_HasRoom(effects))
-        return FALSE;
-    return GrassRustle_NativeInit(effect, work);
+    return HasRoomFor(effect) && GrassRustle_NativeInit(effect, work);
+}
+
+// The same for the grass that hides people up to the waist, as on Route 36.
+BOOL TallGrassRustle_Init(void *effect, void *work)
+{
+    return HasRoomFor(effect) && TallGrassRustle_NativeInit(effect, work);
 }

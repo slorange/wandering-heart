@@ -268,6 +268,6 @@ When making this change, bring Apricorn Tree havest rates back up to 3-5.
 
 ## Portable PC in Pokémon selection
 
-Consider offering a boxed Pokémon picker wherever a service acts on one Pokémon. Candidates include move tutors, the Move Reminder and Move Deleter, nickname and appraisal services, grooming and friendship checks, photos and species requests, NPC trades, and the Route 5 EV training and reset services.
+Consider offering a boxed Pokémon picker wherever a service acts on one Pokémon. Candidates include move tutors, the Move Reminder and Move Deleter, nickname and appraisal services, grooming and friendship checks, photos and species requests, the game’s original NPC trades, and the Route 5 EV training and reset services.
 
 Bag and held-item targeting would need to preserve the chosen item and return to the same flow. Union Room and Battle Frontier registration need a separate decision about whether boxed Pokémon can be picked under their team and eligibility rules.

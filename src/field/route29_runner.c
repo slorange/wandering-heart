@@ -69,7 +69,7 @@ _Static_assert(LIVING_TRAINER_MAPS == 2, "OTHER_MAP is one bit");
 // bytes for a direction, the steps left before turning and the line's length.
 // While stepping over to another line, SEARCH_DIR also holds SEARCH_SHIFTING
 // and the direction to run in once there, in bits 2 and 3.
-enum { SEARCH_DIR = AIM, SEARCH_LEFT = LINE, SEARCH_LENGTH = BLOCKED, TILE_GRASS = 2 };
+enum { SEARCH_DIR = AIM, SEARCH_LEFT = LINE, SEARCH_LENGTH = BLOCKED, TILE_GRASS = 2, TILE_TALL_GRASS = 3 };
 enum { SEARCH_SHIFTING = 0x10, SHORTEST_LINE = 3 };
 
 // Where a trainer finds wild Pokemon. In a visit's ENCOUNTERS, the bit 2 << kind
@@ -446,7 +446,7 @@ static u16 RollCompanion(void)
 static BOOL HasWildPokemon(const struct EncounterOverlayApi *api, u32 mapId, int kind, int rod)
 {
     static const u8 sMethods[] = {ECOLOGY_METHOD_LAND, ECOLOGY_METHOD_HEADBUTT, ECOLOGY_METHOD_OLD_ROD};
-    return api->rollSpecies(MapHeader_GetWildEncounterBank(mapId), sMethods[kind] + (kind == WILD_WATER ? rod : 0)) != 0;
+    return api->rollSpecies(MapHeader_GetWildEncounterBank(mapId), sMethods[kind] + (kind == WILD_WATER ? rod : 0), mapId) != 0;
 }
 
 // Roll a wild Pokemon exactly as an encounter on this map would, in the grass or
@@ -650,7 +650,9 @@ static void RollRegulars(void *manager, int slot)
             + map->trees * sizeof(LivingTrainerTree) + map->fishing * sizeof(LivingTrainerFishing));
     if (!grass)
         return;
-    int mix = Random(3);
+    // Towns have no grass, but often squares with room for more duels.
+    enum { ROOMY = 8 };
+    int mix = !map->grassAreas && areas >= ROOMY ? 2 : Random(3);
     int searchers = 4 - mix, duels = mix == 2 ? 2 : 1, headbutters = 1 + Random(2);
     int fishers = map->fishing ? 1 + Random(2) : 0;
     // With two duels, leave room for a searcher.
@@ -719,14 +721,19 @@ static BOOL IsOccupied(void *manager, int x, int z)
     return FALSE;
 }
 
+static BOOL IsGrass(const LocalMapObject *obj, int x, int z)
+{
+    int ground = GetMetatileBehaviorAt(Runner_GetFieldSystem((LocalMapObject *)obj), x, z);
+    return ground == TILE_GRASS || ground == TILE_TALL_GRASS;
+}
+
 // What stops a runner from using a tile: 2 for the ground, 4 for someone there, or both. The
 // native Runner_CheckTile overlooks people one tile up or down steep stairs, blocks everything
 // more than a tile higher or lower, and lets trainers walk on water.
 static u32 CheckTile(LocalMapObject *obj, int x, int z)
 {
     FieldSystem *fsys = Runner_GetFieldSystem(obj);
-    int ground = GetMetatileBehaviorAt(fsys, x, z);
-    return ((ground && ground != TILE_GRASS) || Field_IsSolid(fsys, x, z) ? 2 : 0)
+    return ((GetMetatileBehaviorAt(fsys, x, z) && !IsGrass(obj, x, z)) || Field_IsSolid(fsys, x, z) ? 2 : 0)
         | (IsOccupied((void *)obj->unkB4, x, z) ? 4 : 0);
 }
 
@@ -881,7 +888,7 @@ static int ClearGrass(LocalMapObject *obj, const LocalMapObject *mon, int x, int
     while (count < max) {
         x += sDX[dir];
         z += sDZ[dir];
-        if (GetMetatileBehaviorAt(Runner_GetFieldSystem(obj), x, z) != TILE_GRASS)
+        if (!IsGrass(obj, x, z))
             break;
         u32 collision = Runner_CheckTile(obj, x, obj->hCurr, z, dir);
         if (collision && !CanSwap(mon, collision, x, z))
@@ -953,7 +960,7 @@ static void SearchGrass(LocalMapObject *obj)
         int dir = state[SEARCH_DIR] & 3;
         int x = obj->xCurr + sDX[dir], z = obj->yCurr + sDZ[dir];
         BOOL inWay = FALSE;
-        if (state[SEARCH_LEFT] && GetMetatileBehaviorAt(Runner_GetFieldSystem(obj), x, z) == TILE_GRASS) {
+        if (state[SEARCH_LEFT] && IsGrass(obj, x, z)) {
             u32 collision = Runner_CheckStep(obj, dir);
             if (!collision || CanSwap(mon, collision, x, z)) {
                 state[SEARCH_LEFT]--;
@@ -1101,7 +1108,7 @@ static BOOL StartBattle(LocalMapObject *obj)
         dir = state[WATER_DIR] & 3;
     int x = mon->xCurr + sDX[dir], z = mon->yCurr + sDZ[dir];
     // In the water, only others can be in the way.
-    if ((kind == WILD_GRASS && GetMetatileBehaviorAt(Runner_GetFieldSystem(obj), x, z) != TILE_GRASS)
+    if ((kind == WILD_GRASS && !IsGrass(obj, x, z))
         || (Runner_CheckStep(mon, dir) & (kind == WILD_WATER ? 4 : ~0)) || !HasRoom(manager, 0, 1))
         return FALSE;
     ObjectEvent event = MakeEvent(wildId, 0, 0, x, z, dir ^ 1);

@@ -3,6 +3,7 @@ arm9 Route29Runner_Init 020FCEE0
 arm9 Route29Runner_Update 020FCEE4
 # Skip grass rustles while the field effect pools are nearly full.
 0001 GrassRustle_Init 0220913C
+0001 TallGrassRustle_Init 0220921C
 # Use the selection-only handler at every dispatch into the Boxes browse state.
 0014 DaycarePC_Browse 021F7EE0
 #0012 Symbol Offset

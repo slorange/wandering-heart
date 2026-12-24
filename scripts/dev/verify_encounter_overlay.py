@@ -302,6 +302,8 @@ def main():
             continue
         m.map_id = map_id
         m.bank = rom.arm9[0x020F6BE0 - rom.arm9RamAddress + 24 * map_id]
+        # Living trainers ask first whether the map has any.
+        assert m.call('EcologyRollSpeciesForEncounterBank',m.bank,6,map_id)==m.base_species, map_id
         m.species_writes.clear()
         assert m.call('CreateEcologyWildMon',4,0,31)==MON
         assert m.species_writes and m.species_writes[0]==m.base_species, map_id

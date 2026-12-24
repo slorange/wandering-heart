@@ -169,7 +169,7 @@ u16 EcologyApplySpeciesOverrideForMethod(u16 species, u8 method)
     return result;
 }
 
-u16 EcologyRollSpeciesForEncounterBank(u8 bank, u8 method)
+u16 EcologyRollSpeciesForEncounterBank(u8 bank, u8 method, u16 mapId)
 {
     BOOL owned;
     const struct EncounterOverlayApi *api;
@@ -177,7 +177,7 @@ u16 EcologyRollSpeciesForEncounterBank(u8 bank, u8 method)
     api = EncounterOverlay_Open(&owned);
     if (api == NULL)
         return 0;
-    result = api->rollSpecies(bank, method);
+    result = api->rollSpecies(bank, method, mapId);
     EncounterOverlay_Close(owned);
     return result;
 }

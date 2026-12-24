@@ -397,7 +397,7 @@ The girl runs EV training in the former Day Care house on Route 5.
 
 # World-9. Living trainers
 
-**Status: Prototyped** — on Routes 29, 30 and 31 and in Cherrygrove City.
+**Status: Prototyped** — on Routes 29–33 and 46, and in New Bark Town, Cherrygrove City, Violet City and Azalea Town.
 
 Living trainers should make Johto and Kanto feel populated by people on journeys of their own. They replace most ordinary fixed opponents on **routes** and visit **cities**. Deferred changes are in [Future-10](DESIGN-FUTURE.md#future-10-living-trainers--interactions).
 
@@ -413,9 +413,9 @@ Each map uses the activities it has room for.
 
 | Activity | Behaviour | Status |
 | -------- | --------- | ------ |
-| **Passing through** | Run from one way out of the map to another and avoid grass where possible. Runners continue onto the next map if it has living trainers. They also use gatehouses and caves, such as Dark Cave. In cities they also use the doors of Pokémon Centers, Marts and Gyms, but not of houses. One runner in six is a cyclist, who is faster and has no Pokémon following. There is at most one at a time. | Implemented |
+| **Passing through** | Run from one way out of the map to another and avoid grass where possible. Runners continue onto the next map if it has living trainers. They also use gatehouses and caves, such as Dark Cave. Where ledges make a route one-way, such as Route 46, they only go down. In cities they also use the doors of Pokémon Centers, Marts and Gyms, but not of houses. One runner in six is a cyclist, who is faster and has no Pokémon following. There is at most one at a time. | Implemented |
 | **Searching the grass** | Run back and forth in the grass and sometimes battle a wild Pokémon. | Implemented |
-| **Battling each other** | Two trainers stand with their Pokémon between them. | Implemented |
+| **Battling each other** | Two trainers stand with their Pokémon between them, for example on a town square. | Implemented |
 | **Headbutting trees** | Their Pokémon rams a tree. Every second hit brings down a wild Pokémon to battle. | Implemented |
 | **Fishing** | Stand at the water beside their Pokémon until something bites, then battle it. Trainers with more Badges have a better rod. | Implemented |
 | **Offering a trade** | Stand still with their Pokémon and an exclamation mark. | Implemented |
@@ -427,13 +427,13 @@ Every trainer has something to say and can be talked to from a few tiles away. T
 
 ## Trades
 
-Each map usually has one or two traders. They offer 1–6 Pokémon and want any one of 1–6 others in return. The player chooses one from the first list and can give any member of a wanted family, at any stage. Every family is equally likely, except those with Legendary or Mythical Pokémon or Unown.
+Each map usually has one or two traders. They offer 1–6 Pokémon and want any one of 1–6 others in return. The player chooses one from the first list and can give any member of a wanted family, at any stage, from the party or the PC. Every family is equally likely, except those with Legendary or Mythical Pokémon or Unown.
 
-The player receives the first stage of the chosen family, at the level of the Pokémon they gave. It has random IVs and the trainer’s name as its original Trainer. The player keeps the item that their Pokémon held. Eggs and Pokémon that hold Mail cannot be traded. A trader’s lists stay the same for as long as the trainer does, and each trader makes one trade.
+The player receives the first stage of the chosen family, at the level of the Pokémon they gave. It has random IVs and the trainer’s name as its original Trainer. The player keeps the item that their Pokémon held. The new Pokémon takes the place of the old one, in the party or in its Box. Eggs and Pokémon that hold Mail cannot be traded. A trader’s lists stay the same for as long as the trainer does, and each trader makes one trade.
 
 ## Rollout rules
 
-Add maps **one at a time** and review the fixed opponents there. Expect to remove most ordinary ones. Check for quest, dialogue and progression dependencies before removing anyone, and preserve non-battle NPCs.
+Add maps **in small groups** and review the fixed opponents there. Expect to remove most ordinary ones. Check for quest, dialogue and progression dependencies before removing anyone, and preserve non-battle NPCs.
 
 - **Keep** every existing Gym trainer. In the city, living trainers enter and exit gyms, but inside the gym, no living trainers.
 - **Keep** the 11 Bikers on Route 17 and Charles on Route 18 as permanent opponents for the [Cycling Road Biker Challenge](#plate-research). Their parties still use the Biker class’s Poison and Steel pool. Preserve each rider’s defeat record so earlier wins count.

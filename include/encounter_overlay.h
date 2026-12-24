@@ -47,7 +47,7 @@ struct EncounterOverlayApi {
     u16 (*finalizeForEncount)(struct PartyPokemon *mon, u16 species, u32 method, u32 rod); // WildEncounterFinalizeForEncount
     u16 (*grassOverride)(u16 species); // EcologyApplyGrassSpeciesOverride
     u16 (*methodOverride)(u16 species, u8 method); // EcologyApplySpeciesOverrideForMethod
-    u16 (*rollSpecies)(u8 bank, u8 method); // EcologyRollSpeciesForEncounterBank
+    u16 (*rollSpecies)(u8 bank, u8 method, u16 mapId); // EcologyRollSpeciesForEncounterBank
     struct PartyPokemon * (*createWild)(u32 method, u32 rod, u32 ivs); // CreateEcologyWildMon
     u32 (*generateWild)(struct PartyPokemon *lead, u32 rod, void *info, void *area, u32 method, u32 battler, void *setup); // SetEncountData_Ecology
     u32 (*contestGenerate)(FieldSystem *fsys, struct PartyPokemon *lead, u32 rod, void *gen, u32 method, u32 battler, void *setup); // BugContest_GenerateEcologyEncounter

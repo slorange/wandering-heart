@@ -1,3 +1,4 @@
+#include "constants/maps.h"
 #include "config.h"
 
 #ifdef IMPLEMENT_ECOLOGY_GENERATION
@@ -73,7 +74,7 @@ void BugContest_InitEcologyEntries(BugContest *contest)
     for (i = 0; i < 5; i++) {
         contest->contestants[i].score = 0;
         for (roll = 0; roll < CONTEST_OPPONENT_ROLLS; roll++) {
-            u16 species = EcologyRollSpeciesForEncounterBank(PARK_BANK, ECOLOGY_METHOD_LAND);
+            u16 species = EcologyRollSpeciesForEncounterBank(PARK_BANK, ECOLOGY_METHOD_LAND, MAP_NOTHING);
             BOOL babyRoll;
             u8 level = RollWildLevel(cap, &babyRoll);
             u32 personality = (u32)gf_rand() | ((u32)gf_rand() << 16);

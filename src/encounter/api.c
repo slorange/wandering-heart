@@ -11,7 +11,7 @@ extern u16 WildEncounterFinalize(struct PartyPokemon *mon, u16 species);
 extern u16 WildEncounterFinalizeForEncount(struct PartyPokemon *mon, u16 species, u32 method, u32 rod);
 extern u16 EcologyApplyGrassSpeciesOverride(u16 species);
 extern u16 EcologyApplySpeciesOverrideForMethod(u16 species, u8 method);
-extern u16 EcologyRollSpeciesForEncounterBank(u8 bank, u8 method);
+extern u16 EcologyRollSpeciesForEncounterBank(u8 bank, u8 method, u16 mapId);
 extern struct PartyPokemon * CreateEcologyWildMon(u32 method, u32 rod, u32 ivs);
 extern u32 SetEncountData_Ecology(struct PartyPokemon *lead, u32 rod, void *info, void *area, u32 method, u32 battler, void *setup);
 extern u32 BugContest_GenerateEcologyEncounter(FieldSystem *fsys, struct PartyPokemon *lead, u32 rod, void *gen, u32 method, u32 battler, void *setup);

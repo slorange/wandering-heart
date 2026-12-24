@@ -265,9 +265,10 @@ static u16 RollEcologySpecies(u8 encBank, u8 method, u8 ability, u16 mapId)
     return species;
 }
 
-u16 EcologyRollSpeciesForEncounterBank(u8 encBank, u8 method)
+// The map only matters for headbutt trees where there is no encounter bank.
+u16 EcologyRollSpeciesForEncounterBank(u8 encBank, u8 method, u16 mapId)
 {
-    return RollEcologySpecies(encBank, method, 0, MAP_NOTHING);
+    return RollEcologySpecies(encBank, method, 0, mapId);
 }
 
 u16 EcologyApplySpeciesWithLeadAbility(u16 vanillaSpecies, u8 ecologyMethod, u8 ability)
