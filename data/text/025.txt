@@ -64,3 +64,5 @@ Select a Pokémon for Daycare.
   Select    →Cancel
 Eggs can’t train at Daycare.
 That Pokémon can’t be selected.
+Select a Pokémon to trade.
+Eggs can’t be traded.

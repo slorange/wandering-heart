@@ -6,7 +6,11 @@
 
 BOOL DaycareTraining_IsPerfect(struct BoxPokemon *mon);
 BOOL LONG_CALL Daycare_SanitizeMon(FieldSystem *field, struct PartyPokemon *mon);
+// The slot that the party screen returns for a Pokemon picked from the PC.
+#define DAYCARE_BOX_SELECTION 254
+
 BOOL DaycarePC_HandleScript(SCRIPTCONTEXT *ctx, u16 action);
+struct BoxPokemon *LONG_CALL DaycarePC_GetSelection(FieldSystem *field, int *box);
 void DaycareBreeding_Tick(void *save, Daycare *daycare);
 struct DaycareEggQueue;
 u8 LONG_CALL DaycareBreeding_GetPendingEggCount(void *save);

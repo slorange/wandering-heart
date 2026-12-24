@@ -6776,6 +6776,13 @@ RunNewCommand NEW_COMMAND_FISHING_ROD_REMAINING, var
 RunNewCommand NEW_COMMAND_GIVE_JOHTO_BADGE, badgeId
 .endmacro
 
+// The party screen of party_select_ui, with a button for the PC
+.macro trade_party_select
+.halfword 208
+.byte 37
+.halfword 4
+.endmacro
+
 // Replaces an unused native command. See LivingTrainers_ScriptCommand.
 LIVING_TRAINER_TALK equ 0
 LIVING_TRAINER_BATTLE equ 1

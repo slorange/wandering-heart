@@ -11,6 +11,8 @@ void __attribute__((section(".init"))) CreateTradeMon_Internal(struct PartyPokem
     u32 mapsec;
     int heapId_2;
 
+    if (tradeno == NPC_TRADE_LIVING_TRAINER)
+        level = trade_dat->level;
     PokeParaSet(mon, trade_dat->give_species, level, 32, TRUE, trade_dat->pid, OT_ID_PRESET, trade_dat->otId);
 
     heapId_2 = (int)heapId;

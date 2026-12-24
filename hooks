@@ -5,6 +5,10 @@ arm9 PortablePC_PrintPartyPrompt 0207DAC4 3
 arm9 PortablePC_HandlePartyInput 0207909C bl
 0014 DaycarePC_PrintBoxPrompt 021F68B8 bl
 
+# Trades with living trainers for a Pokemon in the PC
+arm9 PCTrade_StartAnimation 020679A2 bl
+arm9 PCTrade_ReceiveMon 020679AC bl
+
 # Party creation, party refresh, and PC bulk/single icon loads.
 arm9 ShinyIcon_PartyInit 0207EBC6 bl
 arm9 ShinyIcon_Member 0207EC1C bl

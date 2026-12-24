@@ -6,6 +6,7 @@
 #include "living_trainers.h"
 #include "map_events_internal.h"
 #include "npc_trade.h"
+#include "daycare_training.h"
 #include "trainer_species.h"
 
 // The first stage of a species, including babies. Also used for eggs.
@@ -1637,7 +1638,7 @@ static void GetTradeLists(const LocalMapObject *obj, TradeLists *lists)
 // The result is 2 if they already traded. For the one chosen in 0x8007, WANTS sets 0x8000
 // to 0x8005 to what they want for it, 0x8006 to the message for that many and 0x8008 to
 // the one chosen. CHECK sets the result to 1 if they take the Pokemon in party slot
-// 0x8009, or 2 if it holds Mail. EXCHANGE changes the trade that load_npc_trade
+// 0x8009, or the one picked from the PC, or 2 if it holds Mail. EXCHANGE changes the trade that load_npc_trade
 // prepared into this one.
 static void Trade(SCRIPTCONTEXT *ctx, const LocalMapObject *obj, int action)
 {
@@ -1658,11 +1659,15 @@ static void Trade(SCRIPTCONTEXT *ctx, const LocalMapObject *obj, int action)
         SetScriptVar(0x800C, obj->param[1] & TAG_BEATEN ? 2 : 1);
         return;
     }
-    struct PartyPokemon *mon = Party_GetMonByIndex(SaveData_GetPlayerPartyPtr(SaveBlock2_get()), VarGet(fsys, 0x8009));
-    int item = GetMonData(mon, MON_DATA_HELD_ITEM, NULL);
+    int slot = VarGet(fsys, 0x8009), box = 0;
+    BOOL inPC = slot == DAYCARE_BOX_SELECTION;
+    struct BoxPokemon *mon = inPC ? DaycarePC_GetSelection(fsys, &box)
+        : &Party_GetMonByIndex(SaveData_GetPlayerPartyPtr(SaveBlock2_get()), slot)->box;
+    int item = GetBoxMonData(mon, MON_DATA_HELD_ITEM, NULL);
+    int species = GetBoxMonData(mon, MON_DATA_SPECIES, NULL);
     if (action == LIVING_TRAINER_CHECK) {
-        int species = GetMonData(mon, MON_DATA_IS_EGG, NULL) ? SPECIES_NONE
-            : Species_GetFirstStage(GetMonData(mon, MON_DATA_SPECIES, NULL));
+        BufferBoxMonSpeciesName(*(MessageFormat **)FieldSysGetAttrAddr(fsys, SCRIPTENV_MSGFMT), 7, mon);
+        species = GetBoxMonData(mon, MON_DATA_IS_EGG, NULL) ? SPECIES_NONE : Species_GetFirstStage(species);
         for (int i = lists.offered; i < lists.offered + lists.wanted; i++) {
             if (lists.species[i] == species)
                 SetScriptVar(0x800C, IS_ITEM_MAIL(item) ? 2 : 1);
@@ -1681,6 +1686,9 @@ static void Trade(SCRIPTCONTEXT *ctx, const LocalMapObject *obj, int action)
     work->profile->gender = work->trade->gender = WOMEN >> person & 1;
     work->tradeno = NPC_TRADE_LIVING_TRAINER;
     work->trade->give_species = lists.species[choice];
+    work->trade->level = CalcLevelBySpeciesAndExp(species, GetBoxMonData(mon, MON_DATA_EXPERIENCE, NULL));
+    work->trade->boxMon = inPC ? mon : NULL;
+    work->trade->box = box;
     work->trade->heldItem = item; // the player keeps the item
     work->trade->otId = *(const u32 *)obj->unkD8;
     work->trade->pid = gf_rand() << 16 | gf_rand();

@@ -271,7 +271,7 @@ trade_options_done:
     closemsg
     fade_screen 6, 1, 0, RGB_BLACK
     wait_fade
-    party_select_ui
+    trade_party_select
     get_party_selection VAR_SPECIAL_x8009
     scrcmd_150 // RestoreOverworld
     fade_screen 6, 1, 1, RGB_BLACK
@@ -284,7 +284,6 @@ trade_options_done:
     goto_if_eq trade_not_wanted
     compare VAR_SPECIAL_RESULT, 2
     goto_if_eq trade_mail
-    buffer_mon_species_name 7, VAR_SPECIAL_x8009
     npc_msg MSG_CONFIRM
     yesno VAR_SPECIAL_RESULT
     compare VAR_SPECIAL_RESULT, 1

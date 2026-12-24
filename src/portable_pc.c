@@ -18,7 +18,6 @@ enum {
     CHOOSE_POKEMON_MESSAGE = 29,
     PORTABLE_PC_BUTTON_MESSAGE = 263,
     PARTY_MENU_ACTION_PORTABLE_PC = 0xFF,
-    DAYCARE_BOX_SELECTION = 254,
     PC_BOX_MODE_WITHDRAW = 1,
     PC_BOX_MODE_MOVE_POKEMON = 2,
     PC_BOX_STATE_WITHDRAW_BROWSE = 0x51,
@@ -29,6 +28,8 @@ enum {
     PC_BOX_DAYCARE_CANCEL = 63,
     PC_BOX_DAYCARE_EGG = 64,
     PC_BOX_DAYCARE_INVALID = 65,
+    PC_BOX_TRADE_PROMPT = 66,
+    PC_BOX_TRADE_EGG = 67,
     PC_BOX_CURRENT_BOX_OFFSET = 0x1F,
     PC_BOX_UI_OFFSET = 0x34,
     PC_BOX_NAVIGATION_OFFSET = 0x2C,
@@ -68,6 +69,8 @@ static PartyMenuArgs *sDaycarePartyArgs;
 static int sDaycareBox;
 static int sDaycareSlot;
 static int sDaycareChoice;
+// The same picker, for a trade with a living trainer.
+static BOOL sPickingForTrade;
 
 enum {
     DAYCARE_CHOICE_CLOSED,
@@ -83,7 +86,7 @@ static BOOL PortablePC_IsStartMenu(const PartyMenuArgs *args)
 
 static BOOL PortablePC_IsDaycarePicker(const PartyMenuArgs *args)
 {
-    return args->context == PARTY_MENU_CONTEXT_18 && args == sDaycarePartyArgs;
+    return (args->context == PARTY_MENU_CONTEXT_18 || args->context == PARTY_MENU_CONTEXT_3) && args == sDaycarePartyArgs;
 }
 
 static BOOL PortablePC_IsAvailable(const PartyMenuArgs *args)
@@ -162,6 +165,16 @@ BOOL PortablePC_HandlePartyReturn(TaskManager *task)
     return FALSE;
 }
 
+static PartyMenuArgs *DaycarePC_OpenPartyPicker(FieldSystem *field, int cursor)
+{
+    PartyMenuArgs *args = DaycarePC_LaunchPartyPicker(PARTY_PICKER_HEAP, field, cursor);
+    // The screen starts on the next frame. This context has no Store option.
+    if (sPickingForTrade)
+        args->context = PARTY_MENU_CONTEXT_3;
+    sDaycarePartyArgs = args;
+    return args;
+}
+
 static BOOL DaycarePC_WaitForPicker(SCRIPTCONTEXT *ctx)
 {
     FieldSystem *field = ctx->fsys;
@@ -171,12 +184,11 @@ static BOOL DaycarePC_WaitForPicker(SCRIPTCONTEXT *ctx)
     PartyMenuArgs **args = FieldSysGetAttrAddr(field, SCRIPTENV_AC);
     if (*args == (void *)&sDaycarePCArgs) {
         if (sDaycareBox < 0) {
-            *args = DaycarePC_LaunchPartyPicker(PARTY_PICKER_HEAP, field, ctx->data[0]);
-            sDaycarePartyArgs = *args;
+            *args = DaycarePC_OpenPartyPicker(field, ctx->data[0]);
             return FALSE;
         }
 
-        // Native command 552 reads only the slot and action before freeing these args.
+        // Native commands 351 and 552 read only the slot and action before freeing these args.
         *args = sys_AllocMemory(FIELD_HEAP, sizeof(**args));
         (*args)->partySlot = DAYCARE_BOX_SELECTION;
         (*args)->selectedAction = 0;
@@ -219,10 +231,15 @@ static BOOL DaycarePC_IsEligible(struct BoxPokemon *mon)
         && !BoxMonIsHoldingMail(mon);
 }
 
+static int DaycarePC_PromptMessage(void)
+{
+    return sPickingForTrade ? PC_BOX_TRADE_PROMPT : PC_BOX_DAYCARE_PROMPT;
+}
+
 void DaycarePC_PrintBoxPrompt(void *work, int message, int window)
 {
     if (message == PC_BOX_WITHDRAW_PROMPT && DaycarePC_IsBoxPicker(work))
-        message = PC_BOX_DAYCARE_PROMPT;
+        message = DaycarePC_PromptMessage();
     DaycarePC_NativeBoxMessage(work, message, window);
 }
 
@@ -243,7 +260,8 @@ static void DaycarePC_ChooseBoxMon(void *work, int slot)
     DaycarePC_NativePreview(work, slot);
     if (!DaycarePC_IsEligible(mon)) {
         PlaySE(SEQ_SE_DP_BOX03);
-        DaycarePC_ShowBoxMessage(work, DaycarePC_IsEgg(mon) ? PC_BOX_DAYCARE_EGG : PC_BOX_DAYCARE_INVALID);
+        DaycarePC_ShowBoxMessage(work, !DaycarePC_IsEgg(mon) ? PC_BOX_DAYCARE_INVALID
+            : sPickingForTrade ? PC_BOX_TRADE_EGG : PC_BOX_DAYCARE_EGG);
         return;
     }
 
@@ -263,7 +281,7 @@ static int DaycarePC_BoxChoice(void *work)
     if ((keys & PAD_BUTTON_B) || ((touch || (keys & PAD_BUTTON_A)) && choice == DAYCARE_CHOICE_CANCEL)) {
         sDaycareChoice = DAYCARE_CHOICE_CLOSED;
         PlaySE(SEQ_SE_DP_SELECT);
-        DaycarePC_ShowBoxMessage(work, PC_BOX_DAYCARE_PROMPT);
+        DaycarePC_ShowBoxMessage(work, DaycarePC_PromptMessage());
     } else if (touch || (keys & PAD_BUTTON_A)) {
         sDaycareChoice = DAYCARE_CHOICE_CLOSED;
         sDaycareBox = ((u8 *)work)[PC_BOX_CURRENT_BOX_OFFSET];
@@ -321,17 +339,24 @@ int DaycarePC_Browse(void *work)
     return PC_BOX_STATE_WITHDRAW_BROWSE;
 }
 
+// The Pokemon and its box, when the picker returned DAYCARE_BOX_SELECTION.
+struct BoxPokemon *DaycarePC_GetSelection(FieldSystem *field, int *box)
+{
+    *box = sDaycareBox;
+    return PCStorage_GetMonByIndexPair(SaveArray_Get(field->savedata, SAVE_PC_STORAGE), sDaycareBox, sDaycareSlot);
+}
+
 // The PC app and its asynchronous callback remain resident.
 u32 DaycarePCDepositFieldAddr;
 
 BOOL DaycarePC_HandleScript(SCRIPTCONTEXT *ctx, u16 action)
 {
     FieldSystem *field = ctx->fsys;
-    if (action == 0) {
+    if (action == 0 || action == 4) {
         sDaycareBox = -1;
+        sPickingForTrade = action == 4;
         PartyMenuArgs **args = FieldSysGetAttrAddr(field, SCRIPTENV_AC);
-        *args = DaycarePC_LaunchPartyPicker(PARTY_PICKER_HEAP, field, VarGet(field, 0x800C));
-        sDaycarePartyArgs = *args;
+        *args = DaycarePC_OpenPartyPicker(field, sPickingForTrade ? 0 : VarGet(field, 0x800C));
         DaycarePC_SetupNativeScript(ctx, DaycarePC_WaitForPicker);
         return TRUE;
     }

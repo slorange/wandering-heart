@@ -29,9 +29,19 @@ typedef enum NpcTradeNum {
 
 typedef struct NPCTrade {
     s32 give_species;
-    s32 hpIv;
-    s32 atkIv;
-    s32 defIv;
+    union {
+        struct {
+            s32 hpIv;
+            s32 atkIv;
+            s32 defIv;
+        };
+        // Only for NPC_TRADE_LIVING_TRAINER.
+        struct {
+            s32 level;
+            struct BoxPokemon *boxMon; // the player's Pokemon, if it is in the PC
+            s32 box;
+        };
+    };
     s32 speedIv;
     s32 spAtkIv;
     s32 spDefIv;
