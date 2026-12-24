@@ -436,6 +436,7 @@ ExclamationMark_Update = 0x02200614 | 1;
 ExclamationMark_Draw = 0x02200508 | 1;
 GrassRustle_NativeInit = 0x021FF174 | 1;
 Runner_CheckTile = 0x02060B90 | 1;
+Field_IsSolid = 0x020548C0 | 1;
 Runner_CheckStep = 0x02060BB8 | 1;
 Runner_StartMovement = 0x0206217C | 1;
 Runner_TickMovement = 0x02062428 | 1;

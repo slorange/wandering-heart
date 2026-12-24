@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "scripts/build"), str(ROOT / "tools")]
 from patch_zone_event_r32pc_rod_guru import parse_zone_event
 from patch_apricorn_trees import PLACEMENTS, TREE_SCRIPT
-from route29_vanilla_npcs import VANILLA_NPCS
+from living_trainer_npcs import ADDED_NPCS, VANILLA_NPCS
 
 OUT = ROOT / "build/living_trainer_places.bin"
 HEADBUTT = ROOT / "data/Headbutt.c"
@@ -39,10 +39,12 @@ GRASS = 0x0002
 # Ledges, by the direction in STEPS that they can be jumped in.
 LEDGES = {0x803A: 0, 0x803B: 1, 0x8039: 2, 0x8038: 3}
 GROUND = {0x0000, 0x0400}
+# Runners use these, but nobody else stands there. Some town squares have the same value.
+STAIRS = 0x0600
 # Runners stay off these, but people can stand there to fish: shallow water and sand.
 SHORE = {0x17, 0x21}
 DEEP_WATER = {0x10, 0x15}
-DOOR_TILES = {0x69, 0x6E}  # animated doors and the ways into gates
+DOOR_TILES = {0x69, 0x6D, 0x6E}  # animated doors, and the ways into gates and caves going west and north
 # A trainer and their Pokemon on each side.
 ROW = 4
 # Skip smaller duel areas. They would only add a few more choices.
@@ -52,7 +54,6 @@ BORDER = 4
 STEPS = ((0, -1), (0, 1), (-1, 0), (1, 0))
 
 # trees: the map's name in data/Headbutt.c.
-# removed: object IDs of original NPCs that the event patch removes.
 # exits: where the lines of runners end and start, for each way out of the map. Runners who turn
 #   back use a line to another exit, by its place in this list.
 #   At a border to another map in this list, lines of both maps meet on one tile for each
@@ -60,26 +61,38 @@ STEPS = ((0, -1), (0, 1), (-1, 0), (1, 0))
 #   14 tiles past it, so that runners are removed before they get there.
 #   In towns, use the doors of Pokemon Centers, Marts and Gyms, but not of houses.
 #   At a door they are the warp's own tile, and runners come and go in full view. If it is
-#   two tiles wide, use one for each direction.
-Exit = namedtuple("Exit", "end start door")
-Map = namedtuple("Map", "trees removed exits")
+#   two tiles wide, use one for each direction. A gate is a door that leads on to another area,
+#   such as a gatehouse or a cave. Runners also go from one gate to another.
+Exit = namedtuple("Exit", "end start door gate")
+Map = namedtuple("Map", "trees exits")
 
 
 def border(end, start=None):
-    return Exit(end, start or end, False)
+    return Exit(end, start or end, False, False)
 
 
 def door(end, start=None):
-    return Exit(end, start or end, True)
+    return Exit(end, start or end, True, False)
+
+
+def gate(end, start=None):
+    return Exit(end, start or end, True, True)
 
 
 # Between Route 29 and Cherrygrove City. Everyone keeps to the right.
 WEST_R29, EAST_R29 = (574, 399), (574, 400)
+# Between Cherrygrove City and Route 30, and between Routes 30 and 31.
+NORTH_T21, SOUTH_T21 = (549, 385), (548, 385)
+NORTH_R30, SOUTH_R30 = (552, 286), (551, 286)
 MAPS = {
     # Route 29: east, west and the gate to Route 46.
-    33: Map("route29", VANILLA_NPCS, (border((686, 400)), border(WEST_R29, EAST_R29), door((627, 389), (626, 389)))),
+    33: Map("route29", (border((686, 400)), border(WEST_R29, EAST_R29), gate((627, 389), (626, 389)))),
     # Cherrygrove City: Routes 29 and 30, the Mart and the Pokemon Center.
-    67: Map("cherrygroveCity", {}, (border(EAST_R29, WEST_R29), border((548, 369)), door((555, 391)), door((564, 391)))),
+    67: Map("cherrygroveCity", (border(EAST_R29, WEST_R29), border(NORTH_T21, SOUTH_T21), door((555, 391)), door((564, 391)))),
+    # Route 30: Cherrygrove City and Route 31. Its two houses are private.
+    34: Map("route30", (border(SOUTH_T21, NORTH_T21), border(NORTH_R30, SOUTH_R30))),
+    # Route 31: Route 30, the gate to Violet City and Dark Cave.
+    35: Map("route31", (border(SOUTH_R30, NORTH_R30), gate((518, 269), (518, 270)), gate((565, 269)))),
 }
 # Lines from each border to each other one, and between a border and a door.
 LINES, DOOR_LINES = 3, 2
@@ -87,6 +100,8 @@ LINES, DOOR_LINES = 3, 2
 GRASS_COST, TURN_COST = 3, 0.6
 # The same for a tile on or next to an earlier line, to make the lines differ.
 USED_COST = 2.5
+# The same for a tile beside deep water, to leave room for people fishing.
+SHORE_COST = 3
 
 
 def load_tiles(rom, header):
@@ -176,7 +191,7 @@ def find_line(tiles, blocked, start, end, extra):
             if LEDGES.get(tiles.get(after)) == step:
                 after, total = (after[0] + dx, after[1] + dz), total + 1
             value = tiles.get(after)
-            if after != end and (after in blocked or value not in GROUND | {GRASS}):
+            if after != end and (after in blocked or value not in GROUND | {GRASS, STAIRS}):
                 continue
             total += GRASS_COST * (value == GRASS) + TURN_COST * (facing not in (-1, step))
             heappush(queue, (total + extra.get(after, 0), after, step, (tile, facing)))
@@ -195,12 +210,13 @@ def runner_lines(tiles, around, blocked, config):
     """Return different lines between the exits, each with the exit it leads to.
 
     The lines between borders come first. There are none from one door to another, or a town
-    would have too many."""
+    would have too many, unless both are gates."""
     lines = []
+    shore = beside({tile for tile, value in around.items() if value in DEEP_WATER})
     for start, end in sorted(permutations(config.exits, 2), key=lambda pair: pair[0].door or pair[1].door):
-        if start.door and end.door:
+        if start.door and end.door and not (start.gate and end.gate):
             continue
-        extra = {}
+        extra = dict.fromkeys(shore, SHORE_COST)
         for _ in range(DOOR_LINES if start.door or end.door else LINES):
             line = find_line(around, blocked, start.start, end.end, extra)
             lines.append((config.exits.index(end), line))
@@ -316,8 +332,9 @@ def find_spots(rom, header, config):
     members, files = event_members(rom), ndspy.narc.NARC(rom.getFileByName("a/0/3/2")).files
     data, events = files[members[header]], set()
     for other in near:
-        removed = MAPS[other].removed if other in MAPS else ()
+        removed = VANILLA_NPCS.get(other, ())
         events |= event_tiles(files[members[other]], removed) | added_trees(files[members[other]], members[other])
+        events |= ADDED_NPCS.get(other, set())
     warps = parse_zone_event(data)[2]
     warps = {struct.unpack_from("<2H", warps, i) for i in range(0, len(warps), 12)}
     if not door_tiles(config) <= warps:
@@ -327,14 +344,15 @@ def find_spots(rom, header, config):
         raise ValueError(f"The terrain of map {header} has no door at {sorted(wrong)}")
     lines = runner_lines(tiles, around, events, config)
     path = {tile for _, line in lines for tile in line}
-    open_tiles = {t for t, value in tiles.items() if value in GROUND | {GRASS}}
+    open_tiles = {t for t, value in tiles.items() if value in GROUND | {GRASS, STAIRS}}
     walkable = reachable(next(t for t in sorted(path) if t in open_tiles), open_tiles) - events
     grass = {t for t in walkable if tiles[t] == GRASS}
 
     xs, zs = [x for x, _ in tiles], [z for _, z in tiles]
     landing = {(x + STEPS[LEDGES[value]][0], z + STEPS[LEDGES[value]][1])
                for (x, z), value in tiles.items() if value in LEDGES}
-    ground = {(x, z) for x, z in walkable - grass - beside(events) - landing
+    stairs = {t for t in walkable if tiles[t] == STAIRS}
+    ground = {(x, z) for x, z in walkable - grass - stairs - beside(events) - landing
               if min(xs) + BORDER <= x <= max(xs) - BORDER and min(zs) + BORDER <= z <= max(zs) - BORDER}
     rows = [[], []]
     for x, z in ground:

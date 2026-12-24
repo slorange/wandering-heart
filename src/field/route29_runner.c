@@ -13,6 +13,7 @@ u16 LONG_CALL Species_GetFirstStage(u16 species);
 void LONG_CALL Runner_SetFacing(LocalMapObject *obj, int direction);
 u32 LONG_CALL Runner_CheckStep(LocalMapObject *obj, int direction);
 u32 LONG_CALL Runner_CheckTile(LocalMapObject *obj, int x, int height, int z, int direction);
+BOOL LONG_CALL Field_IsSolid(FieldSystem *fsys, int x, int z);
 void LONG_CALL Runner_StartMovement(LocalMapObject *obj, int command);
 BOOL LONG_CALL Runner_TickMovement(LocalMapObject *obj);
 FieldSystem *LONG_CALL Runner_GetFieldSystem(LocalMapObject *obj);
@@ -702,6 +703,32 @@ static BOOL CanSwap(const LocalMapObject *mon, u32 collision, int x, int z)
     return collision == 4 && mon && mon->xCurr == x && mon->yCurr == z;
 }
 
+// Whether someone is on a tile or just leaving it.
+static BOOL IsOccupied(void *manager, int x, int z)
+{
+    const LocalMapObject *objects = *(LocalMapObject **)((u8 *)manager + 0x124);
+    int max = *(int *)((u8 *)manager + 4);
+    for (int i = 0; i < max; i++) {
+        const LocalMapObject *obj = &objects[i];
+        // The second flag means that others can walk through them.
+        if ((obj->flags & (MAPOBJECTFLAG_ACTIVE | MAPOBJECTFLAG_UNK18)) == MAPOBJECTFLAG_ACTIVE
+            && ((obj->xCurr == x && obj->yCurr == z) || (obj->xPrev == x && obj->yPrev == z)))
+            return TRUE;
+    }
+    return FALSE;
+}
+
+// What stops a runner from using a tile: 2 for the ground, 4 for someone there, or both. The
+// native Runner_CheckTile overlooks people one tile up or down steep stairs, blocks everything
+// more than a tile higher or lower, and lets trainers walk on water.
+static u32 CheckTile(LocalMapObject *obj, int x, int z)
+{
+    FieldSystem *fsys = Runner_GetFieldSystem(obj);
+    int ground = GetMetatileBehaviorAt(fsys, x, z);
+    return ((ground && ground != TILE_GRASS) || Field_IsSolid(fsys, x, z) ? 2 : 0)
+        | (IsOccupied((void *)obj->unkB4, x, z) ? 4 : 0);
+}
+
 // Whether a tile is a ledge that can be jumped in this direction.
 static BOOL IsLedge(LocalMapObject *obj, int x, int z, int dir)
 {
@@ -740,7 +767,7 @@ static BOOL FindPass(LocalMapObject *obj, LocalMapObject *mon, int facing, int m
                     continue;
             }
             int next = z * WIDTH + x;
-            u32 collision = Runner_CheckTile(obj, left + x, obj->hCurr, top + z, dir);
+            u32 collision = CheckTile(obj, left + x, top + z);
             if (collision && (jump || !CanSwap(mon, collision, left + x, top + z)))
                 continue;
             steps[next] = steps[cell] + 1;
@@ -1180,19 +1207,11 @@ static void LureWild(LocalMapObject *obj)
 // Out of view, on loaded ground and not on top of anyone.
 static BOOL CanAppear(LocalMapObject *player, int x, int z)
 {
+    enum { NOT_LOADED = 0xFF };
+    FieldSystem *fsys = Runner_GetFieldSystem(player);
     return !Within(player, x, z, HIDDEN_X - 1, HIDDEN_Z - 1)
-        && !(Runner_CheckTile(player, x, player->hCurr, z, NORTH) & ~1);
-}
-
-static BOOL IsOccupied(void *manager, int x, int z)
-{
-    const LocalMapObject *objects = *(LocalMapObject **)((u8 *)manager + 0x124);
-    int max = *(int *)((u8 *)manager + 4);
-    for (int i = 0; i < max; i++) {
-        if ((objects[i].flags & MAPOBJECTFLAG_ACTIVE) && objects[i].xCurr == x && objects[i].yCurr == z)
-            return TRUE;
-    }
-    return FALSE;
+        && GetMetatileBehaviorAt(fsys, x, z) != NOT_LOADED && !Field_IsSolid(fsys, x, z)
+        && !IsOccupied((void *)player->unkB4, x, z);
 }
 
 // Pick a random tile of a line, just out of view, from which a runner soon
@@ -2009,8 +2028,7 @@ void Route29Runner_Update(LocalMapObject *obj)
     // A ledge itself is impassable. Check the landing instead.
     int x = obj->xCurr + sDX[dir], z = obj->yCurr + sDZ[dir];
     BOOL jump = IsLedge(obj, x, z, dir);
-    u32 collision = jump ? Runner_CheckTile(obj, x + sDX[dir], obj->hCurr, z + sDZ[dir], dir)
-                         : Runner_CheckStep(obj, dir);
+    u32 collision = jump ? CheckTile(obj, x + sDX[dir], z + sDZ[dir]) : CheckTile(obj, x, z);
     // Doors of buildings are solid. Only people are in the way there.
     if (throughDoor)
         collision &= 4;

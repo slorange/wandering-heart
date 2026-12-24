@@ -397,7 +397,7 @@ The girl runs EV training in the former Day Care house on Route 5.
 
 # World-9. Living trainers
 
-**Status: Prototyped** — on Route 29 and in Cherrygrove City.
+**Status: Prototyped** — on Routes 29, 30 and 31 and in Cherrygrove City.
 
 Living trainers should make Johto and Kanto feel populated by people on journeys of their own. They replace most ordinary fixed opponents on **routes** and visit **cities**. Deferred changes are in [Future-10](DESIGN-FUTURE.md#future-10-living-trainers--interactions).
 
@@ -413,7 +413,7 @@ Each map uses the activities it has room for.
 
 | Activity | Behaviour | Status |
 | -------- | --------- | ------ |
-| **Passing through** | Run from one way out of the map to another and avoid grass where possible. Runners continue onto the next map if it has living trainers. In cities they also use the doors of Pokémon Centers, Marts and Gyms, but not of houses. One runner in six is a cyclist, who is faster and has no Pokémon following. There is at most one at a time. | Implemented |
+| **Passing through** | Run from one way out of the map to another and avoid grass where possible. Runners continue onto the next map if it has living trainers. They also use gatehouses and caves, such as Dark Cave. In cities they also use the doors of Pokémon Centers, Marts and Gyms, but not of houses. One runner in six is a cyclist, who is faster and has no Pokémon following. There is at most one at a time. | Implemented |
 | **Searching the grass** | Run back and forth in the grass and sometimes battle a wild Pokémon. | Implemented |
 | **Battling each other** | Two trainers stand with their Pokémon between them. | Implemented |
 | **Headbutting trees** | Their Pokémon rams a tree. Every second hit brings down a wild Pokémon to battle. | Implemented |
