@@ -413,7 +413,7 @@ Each map uses the activities it has room for.
 
 | Activity | Behaviour | Status |
 | -------- | --------- | ------ |
-| **Passing through** | Run from one way out of the map to another and avoid grass where possible. Runners continue onto the next map if it has living trainers. In cities they also use the doors of Pokémon Centers, Marts and Gyms, but not of houses. | Implemented |
+| **Passing through** | Run from one way out of the map to another and avoid grass where possible. Runners continue onto the next map if it has living trainers. In cities they also use the doors of Pokémon Centers, Marts and Gyms, but not of houses. One runner in six is a cyclist, who is faster and has no Pokémon following. There is at most one at a time. | Implemented |
 | **Searching the grass** | Run back and forth in the grass and sometimes battle a wild Pokémon. | Implemented |
 | **Battling each other** | Two trainers stand with their Pokémon between them. | Implemented |
 | **Headbutting trees** | Their Pokémon rams a tree. Every second hit brings down a wild Pokémon to battle. | Implemented |

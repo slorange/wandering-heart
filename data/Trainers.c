@@ -21353,12 +21353,12 @@ const TrainerData sTrainerData[] = {
     },
 
     [506] = {
-        .name = "Mickey",
+        .name = "Axel",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_MOVES,
-            .trainerClass = TRAINERCLASS_SCHOOL_KID_M,
+            .trainerClass = TRAINERCLASS_CYCLIST_M,
             .items = { ITEM_NONE, ITEM_NONE, ITEM_NONE, ITEM_NONE },
-            .aiFlags = F_PRIORITIZE_SUPER_EFFECTIVE | F_EXPERT_ATTACKS,
+            .aiFlags = F_PRIORITIZE_SUPER_EFFECTIVE,
             .battleType = SINGLE_BATTLE,
         },
         .party = {
@@ -21393,6 +21393,12 @@ const TrainerData sTrainerData[] = {
                 .species = SPECIES_QUAGSIRE,
                 .moves = { MOVE_TAIL_WHIP, MOVE_SLAM, MOVE_AMNESIA, MOVE_EARTHQUAKE },
                 .ballSeal = 0,
+            },
+        },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "You left me in the dust!\\n",
             },
         },
     },
@@ -21433,12 +21439,12 @@ const TrainerData sTrainerData[] = {
     },
 
     [508] = {
-        .name = "Mickey",
+        .name = "Wendy",
         .data = {
             .trainerType = TRAINER_DATA_TYPE_MOVES,
-            .trainerClass = TRAINERCLASS_SCHOOL_KID_M,
+            .trainerClass = TRAINERCLASS_CYCLIST_F,
             .items = { ITEM_NONE, ITEM_NONE, ITEM_NONE, ITEM_NONE },
-            .aiFlags = F_PRIORITIZE_SUPER_EFFECTIVE | F_EXPERT_ATTACKS,
+            .aiFlags = F_PRIORITIZE_SUPER_EFFECTIVE,
             .battleType = SINGLE_BATTLE,
         },
         .party = {
@@ -21457,6 +21463,12 @@ const TrainerData sTrainerData[] = {
                 .species = SPECIES_MAGNETON,
                 .moves = { MOVE_ZAP_CANNON, MOVE_THUNDER_WAVE, MOVE_LOCK_ON, MOVE_SWIFT },
                 .ballSeal = 0,
+            },
+        },
+        .text = {
+            {
+                .type = TRMSG_LOSE,
+                .text = "I think I just blew a tire!\\n",
             },
         },
     },
@@ -31989,6 +32001,8 @@ const u16 sTrainerTextOrder[] = {
     171,
     475,
     476,
+    506,
+    508,
 };
 
 const u32 sTrainerDataCount = sizeof(sTrainerData) / sizeof(sTrainerData[0]);

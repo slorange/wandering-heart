@@ -39,7 +39,8 @@ void LONG_CALL MapObject_FreeGraphics(void *manager, u32 gfxId, LocalMapObject *
 void LONG_CALL MapObject_Remove(LocalMapObject *obj);
 
 enum { NORTH, SOUTH, WEST, EAST };
-enum { RUN_NORTH = 0x10, JUMP_NORTH_TWO = 0x38 };
+// Cyclists take three frames for a step, and runners four.
+enum { RUN_NORTH = 0x10, JUMP_NORTH_TWO = 0x38, RIDE_NORTH = 0x50 };
 // Set while a character is in a doorway but not to be seen, because they went
 // in or have not come out yet.
 enum { INSIDE = MAPOBJECTFLAG_UNK9 };
@@ -187,10 +188,11 @@ static const s8 sHeadbutt[] = {-1, -2, -3, -4, -4, 2, 8, 7, 4, 2, 1, 0};
 static const s8 sTug[] = {1, 2, 2, 1, 0, 0, 1, 3, 3, 2, 1, 0};
 _Static_assert(NELEMS(sTug) == NELEMS(sHeadbutt), "LureWild uses either");
 
-// Everyone who can appear, with the trainer entry for battles against them. Keep
+// Everyone who can appear, with the trainer entry for battles against them. The
+// cyclists at the end only replace runners, one in CYCLIST_ODDS. Keep
 // to the standard 6,760-byte person format in a/0/8/1. Must hold more entries
 // than TRAINERS. After a change, run scripts/dev/draw_fishing_sprites.py.
-enum { FISHERMAN = 347 };
+enum { FISHERMAN = 347, CYCLIST = 38, CYCLISTS = 2, CYCLIST_ODDS = 6 };
 static const struct { u16 sprite, trainer; } sPeople[] = {
     {146, 504}, // Schoolboy
     {220, 87}, // Sage
@@ -219,8 +221,10 @@ static const struct { u16 sprite, trainer; } sPeople[] = {
     {351, 171}, // Psychic
     {377, 475}, // Maniac
     {378, 476}, // Juggler
+    {CYCLIST, 506}, // Cyclist, man
+    {CYCLIST + 1, 508}, // Cyclist, woman
 };
-_Static_assert(NELEMS(sPeople) == LIVING_TRAINER_PEOPLE, "everyone needs a fishing sprite");
+_Static_assert(NELEMS(sPeople) == LIVING_TRAINER_PEOPLE + CYCLISTS, "everyone else needs a fishing sprite");
 
 static int Role(const LocalMapObject *obj)
 {
@@ -234,6 +238,11 @@ static BOOL IsTrainer(const LocalMapObject *obj)
         return FALSE;
     return obj->id < FIRST_REGULAR ? role >= SCRIPT_RUNNER && role < SCRIPT_SEARCH
         : role >= SCRIPT_SEARCH && role < SCRIPT_END;
+}
+
+static BOOL IsCyclist(const LocalMapObject *obj)
+{
+    return obj->gfxId >= CYCLIST && obj->gfxId < CYCLIST + CYCLISTS;
 }
 
 static BOOL IsSearcher(int script)
@@ -394,7 +403,7 @@ static int RollTag(void)
 static int FindPerson(int gfxId)
 {
     unsigned person = gfxId - LIVING_TRAINER_FISHING_TAGS;
-    if (person < NELEMS(sPeople))
+    if (person < LIVING_TRAINER_PEOPLE)
         return person;
     for (person = 0; person < NELEMS(sPeople); person++) {
         if (sPeople[person].sprite == gfxId)
@@ -403,7 +412,7 @@ static int FindPerson(int gfxId)
     return 0;
 }
 
-// The given person, or the next one who is not here yet.
+// The given person, or the next one who is not here yet. Never a cyclist.
 static int FreePerson(void *manager, int person)
 {
     for (int id = FIRST_ID; id < FIRST_ID + TRAINERS; id++) {
@@ -411,7 +420,7 @@ static int FreePerson(void *manager, int person)
         int taken = id >= FIRST_REGULAR ? Record(id)->gfxId : runner ? runner->gfxId : 0;
         if (taken && FindPerson(taken) == person) {
             // Check everyone again for the next person.
-            person = (person + 1) % NELEMS(sPeople);
+            person = (person + 1) % LIVING_TRAINER_PEOPLE;
             id = FIRST_ID - 1;
         }
     }
@@ -507,7 +516,7 @@ static LivingTrainer *RollTrainer(void *manager, int id, int script, int x, int 
             i = first - 1;
         }
     }
-    int person = Random(NELEMS(sPeople));
+    int person = Random(LIVING_TRAINER_PEOPLE);
     if (script == SCRIPT_FISH) {
         if (gf_rand() & 1)
             person = FindPerson(FISHERMAN);
@@ -814,8 +823,11 @@ static void RunStep(LocalMapObject *obj, int dir, BOOL jump)
 {
     obj->flags &= ~INSIDE;
     Runner_SetFacing(obj, dir);
-    Runner_StartMovement(obj, (jump ? JUMP_NORTH_TWO : RUN_NORTH) + dir);
+    Runner_StartMovement(obj, (jump ? JUMP_NORTH_TWO : IsCyclist(obj) ? RIDE_NORTH : RUN_NORTH) + dir);
     obj->flags |= MAPOBJECTFLAG_SINGLE_MOVEMENT;
+    // The first frame moves them to the new tile. Do it now, or someone else could
+    // start a step to the same tile.
+    Runner_TickMovement(obj);
 }
 
 // Send the companion onto the tile its trainer is about to leave. Call this
@@ -1219,6 +1231,19 @@ static BOOL PickStart(LocalMapObject *player, int line, LineTile *start, LineTil
     return found != 0;
 }
 
+// Someone for a new runner. There is only one cyclist at a time, because there are
+// so few of them that they would stand out.
+static int RollRunner(void *manager)
+{
+    BOOL cyclist = Random(CYCLIST_ODDS) == 0;
+    for (int id = FIRST_ID; id < FIRST_REGULAR; id++) {
+        const LocalMapObject *obj = GetMapObjectByID(manager, id);
+        if (obj && IsCyclist(obj))
+            cyclist = FALSE;
+    }
+    return cyclist ? CYCLIST + Random(CYCLISTS) : sPeople[FreePerson(manager, Random(LIVING_TRAINER_PEOPLE))].sprite;
+}
+
 // Have a runner appear on a random line of either map.
 static BOOL SpawnRunner(void *manager, LocalMapObject *player, int id)
 {
@@ -1235,7 +1260,7 @@ static BOOL SpawnRunner(void *manager, LocalMapObject *player, int id)
     }
     u32 mapId = sMaps[line / OTHER_MAP].mapId;
     int facing = *start.part >> 6;
-    ObjectEvent event = MakeEvent(id, sPeople[FreePerson(manager, Random(NELEMS(sPeople)))].sprite,
+    ObjectEvent event = MakeEvent(id, RollRunner(manager),
         LIVING_TRAINER_SCRIPTS + SCRIPT_RUNNER + id - FIRST_ID, start.x, start.z, facing);
     event.param[1] = RollTag();
     LocalMapObject *runner = Create(manager, &event, mapId);
@@ -1244,6 +1269,8 @@ static BOOL SpawnRunner(void *manager, LocalMapObject *player, int id)
     memset(runner->unkD8, 0, sizeof(runner->unkD8));
     runner->unkD8[AIM] = start.index;
     runner->unkD8[LINE] = line;
+    if (IsCyclist(runner))
+        return TRUE; // no Pokemon can keep up
     event = MakeEvent(id + TRAINERS, RollCompanion(), 0, behind.x, behind.z, facing);
     LocalMapObject *mon = Create(manager, &event, mapId);
     if (mon && start.index == 0)
@@ -1931,7 +1958,8 @@ void Route29Runner_Update(LocalMapObject *obj)
         if (!state[TRAINER_DONE])
             return;
         obj->flags &= ~MAPOBJECTFLAG_SINGLE_MOVEMENT;
-        state[WAIT_FRAMES] = 2;
+        // Stop for a moment, or a script could not halt them.
+        state[WAIT_FRAMES] = IsCyclist(obj) ? 2 : 3;
     }
     if (state[WAIT_FRAMES]) {
         state[WAIT_FRAMES]--;
